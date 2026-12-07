@@ -4,265 +4,163 @@
 <meta charset="UTF-8">
 <!-- daylight:early -->
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f5f9ff">
+<meta name="theme-color" content="#f5f1e7">
 <script src="../assets/audio-lifecycle.js?v=daylight1"></script>
-<script src="../assets/stage-light.js?v=daylight1"></script>
 <!-- /daylight:early -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Math Sprint</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background:
-      radial-gradient(1000px 640px at 50% -14%, rgba(46,196,182,.14), transparent 62%),
-      radial-gradient(820px 560px at 90% 112%, rgba(230,57,70,.10), transparent 60%),
-      radial-gradient(circle at 50% 42%, #34365a 0%, #23243a 75%);
-    color: #fff;
-    overflow: hidden;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: manipulation;
-    display: flex;
-    flex-direction: column;
+  * { box-sizing:border-box }
+  :root { color-scheme:light; --ink:#171b27; --muted:#54596a; --paper:#f5f1e7; --line:#bcb5a4; --race:#ff5a31; --win:#126943; --loss:#a32924 }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; padding:16px 16px 55px; background:repeating-linear-gradient(0deg,transparent 0 31px,#2525220b 31px 32px),var(--paper); color:var(--ink); font:600 16px/1.4 system-ui,sans-serif; }
+  button { font:inherit; cursor:pointer; touch-action:manipulation; color:inherit }
+  button:focus-visible { outline:3px solid #155bcb; outline-offset:4px }
+  [hidden] { display:none!important }
+  .race-shell { width:min(100%,880px); min-width:0; }
+  .mast { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; font:800 .72rem/1.3 ui-monospace,monospace; letter-spacing:.15em; text-transform:uppercase; }
+  .brand { display:flex; align-items:center; gap:9px; }
+  .brand svg { width:28px;height:28px; padding:5px; background:var(--ink); color:var(--paper); }
+  .race-mode { border:1px solid var(--line); padding:5px 8px; text-align:center; }
+  #overlay { display:grid; grid-template-columns:1fr .91fr; border:1px solid var(--ink); background:#fffcf4; box-shadow:6px 6px 0 var(--ink); overflow:hidden }
+  #overlay.hidden { display:none }
+  .brief { padding:clamp(19px,5vw,46px); min-width:0 }
+  .eyebrow { font:800 .69rem/1.3 ui-monospace,monospace; letter-spacing:.17em; color:var(--muted); text-transform:uppercase; }
+  #ov-title { margin:10px 0 13px; font-size:clamp(2.35rem,7.2vw,5rem); font-weight:950; text-transform:uppercase; letter-spacing:-.095em; line-height:.88; }
+  #ov-title .accent { display:block; color:#bc341b; }
+  #ov-body { color:#3e4451; margin-bottom:14px; }
+  #ov-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 0 15px; }
+  .stat { border-top:1px solid var(--line); padding-top:5px; }
+  .stat .v { font-size:1.4rem; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums }
+  .stat .k { color:var(--muted); text-transform:uppercase; font:800 .66rem/1.4 ui-monospace,monospace }
+  #ov-btn { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; min-height:48px; text-align:left; border:1px solid var(--ink); padding:9px 14px; background:#ffd45d; box-shadow:3px 3px 0 var(--ink); font-weight:900; }
+  #ov-btn::after { content:""; width:18px; height:18px; flex:none; background:no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27%3E%3Cpath d=%27M4 15 15 4M6 4h9v9%27 fill=%27none%27 stroke=%27%23171b27%27 stroke-width=%272%27/%3E%3C/svg%3E"); }
+  #ov-btn:hover { background:#ffe488 }
+  #ov-btn:active { translate:2px 2px; box-shadow:1px 1px 0 var(--ink) }
+  .hint { margin:11px 0 0; color:var(--muted); font-size:.78rem }
+  .race-illustration { margin:0; overflow:hidden; background:#252c3d; display:grid; place-items:center; border-left:1px solid var(--ink); }
+  .race-illustration svg { width:100%; height:100%; display:block; }
+  .motion-streak { stroke-dasharray:52 21; animation:track 2s linear infinite }
+  @keyframes track { to { stroke-dashoffset:-73 } }
+  #race-play { border:1px solid var(--ink); box-shadow:5px 5px 0 var(--ink); background:#fffdf5; min-width:0 }
+  .race-clock { display:grid; grid-template-columns:66px 1fr; align-items:center; gap:12px; padding:12px 18px; background:var(--ink); color:#fff9e8; }
+  #clock { font-size:1.6rem; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #clock small { font-size:.8rem; font-weight:600 }
+  #timebar { position:relative; height:9px; background:#465064; overflow:hidden }
+  #timebar::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#171b27 calc(25% - 2px) 25%); }
+  #timefill { position:absolute; inset:0; transform-origin:left center; background:#ffc64b }
+  #timefill.low { background:#ff7e68 }
+  #hud { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; border-bottom:1px solid var(--line); }
+  .hud-item { position:relative; padding:8px 3px; font-size:1.3rem; font-weight:900; line-height:1.25; font-variant-numeric:tabular-nums }
+  .hud-item + .hud-item { border-left:1px solid var(--line) }
+  .hud-label { display:block; color:var(--muted); font:800 .66rem/1.3 ui-monospace,monospace; letter-spacing:.09em; text-transform:uppercase }
+  #streak.hot { color:#a44b14 }
+  .flame { width:.8em;height:.8em }
+  #stage { display:grid; justify-items:center; padding:clamp(10px,3vw,23px); gap:9px; }
+  #equation { font-size:clamp(1.5rem,7.9vw,4.6rem); line-height:1.15; font-weight:950; letter-spacing:-.05em; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
+  #equation .q { color:#bb361c }
+  #stage.flash-good #equation { color:var(--win) }
+  #stage.flash-bad #equation { color:var(--loss) }
+  .race-splits { display:flex; gap:4px; list-style:none; margin:0; padding:0 }
+  .race-splits li { display:grid; place-items:center; width:26px; height:21px; border:1px solid #a8a091; font:800 .68rem ui-monospace,monospace; color:#555764; }
+  .race-splits li[aria-current="step"] { color:var(--ink); border-color:var(--ink); background:#ffd45d; }
+  .race-splits li.cleared { color:white; border-color:var(--ink); background:var(--ink); }
+  #answers { width:min(100%,520px); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .ans { min-height:52px; display:grid; grid-template-columns:24px 1fr 24px; align-items:center; gap:4px; padding:5px 7px; border:1px solid var(--ink); background:#fff; box-shadow:2px 2px 0 var(--ink); font-size:clamp(1.35rem,5vw,2.1rem); line-height:1.15; font-weight:950; font-variant-numeric:tabular-nums; }
+  .ans .key { text-align:center; font:800 .68rem ui-monospace,monospace; border:1px solid currentColor; padding:3px 0; color:#555764 }
+  .ans:hover { background:#fff2ce }
+  .ans:active { translate:1px 1px }
+  .ans.good { color:var(--win); background:#d8f1e1 }
+  .ans.bad { color:var(--loss); background:#f9ded7 }
+  .ans.good .answer-mark::after { content:"✓" }
+  .ans.bad .answer-mark::after { content:"×" }
+  .answer-mark { font-size:.9rem; }
+  #toast { text-align:center; min-height:1.4em; margin:0; font-size:.82rem; color:var(--muted); }
+  #toast[data-tone="good"] { color:var(--win) }
+  #toast[data-tone="bad"] { color:var(--loss) }
+  .float-pts { position:absolute; top:2px; right:9%; pointer-events:none; font-size:.85rem; color:var(--win); animation:points .62s ease-out both; }
+  .float-pts.neg { color:var(--loss) }
+  @keyframes points { from { opacity:1 } to { opacity:0; translate:0 -12px } }
+  @media (max-width:620px) {
+    #overlay { grid-template-columns:1fr }
+    .brief { grid-row:2 }
+    .race-illustration { height:clamp(94px,29vw,160px); border-left:0; border-bottom:1px solid var(--ink) }
+    .race-illustration svg { height:100%; width:100%; }
+    #ov-title { letter-spacing:-.08em }
+    #ov-title .accent { display:inline; }
   }
-
-  /* ---- time bar ---- */
-  #timebar {
-    height: 8px;
-    background: rgba(255,255,255,0.12);
-    flex: none;
+  @media (max-height:480px) and (orientation:landscape) {
+    body { padding:8px 12px 38px }
+    .brief { padding:13px 20px }
+    #ov-title { font-size:clamp(2.25rem,7vw,3.2rem); margin:7px 0 }
+    .mast { margin-bottom:6px }
+    #stage { padding:6px 12px; gap:5px }
+    #equation { font-size:clamp(1.5rem,6vw,2.7rem) }
+    .race-clock { padding:4px 13px }
+    .hud-item { padding:4px 3px }
+    .ans { min-height:44px }
   }
-  #timefill {
-    height: 100%;
-    width: 100%;
-    background: #2ec4b6;
-    transition: background 0.2s;
-  }
-  #timefill.low { background: #e63946; }
-
-  /* ---- HUD ---- */
-  #hud {
-    flex: none;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 20px 4px;
-    font-size: clamp(15px, 2.4vw, 20px);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .hud-item { min-width: 90px; position: relative; }
-  .hud-item.mid { text-align: center; }
-  .hud-item.right { text-align: right; }
-  .hud-label {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    opacity: 0.55;
-  }
-  #streak.hot { color: #ffb703; text-shadow: 0 0 14px rgba(255,183,3,.6); }
-  #streak .flame { width: .8em; height: .8em; vertical-align: -0.1em; }
-  #level { color: #8ecae6; text-shadow: 0 0 12px rgba(142,202,230,.5); }
-
-  /* floating +N popup */
-  .float-pts {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    font-size: 16px;
-    font-weight: 800;
-    color: #2ec4b6;
-    animation: floatUp 0.7s ease-out forwards;
-    pointer-events: none;
-  }
-  .float-pts.neg { color: #e63946; }
-  @keyframes floatUp {
-    from { opacity: 1; transform: translateY(0); }
-    to   { opacity: 0; transform: translateY(-26px); }
-  }
-
-  /* ---- play area ---- */
-  #stage {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 26px;
-    padding: 16px;
-  }
-  #equation {
-    font-size: clamp(52px, 13vw, 120px);
-    font-weight: 800;
-    letter-spacing: 2px;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.05;
-    text-align: center;
-    transition: transform 0.1s, color 0.1s;
-  }
-  #equation .q { opacity: 0.45; }
-  #stage.flash-good #equation { color: #2ec4b6; transform: scale(1.06); }
-  #stage.flash-bad  #equation { color: #e63946; animation: shake 0.18s; }
-  @keyframes shake {
-    25% { transform: translateX(-8px); }
-    75% { transform: translateX(8px); }
-  }
-
-  #answers {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(130px, 220px));
-    gap: 14px;
-    width: min(92vw, 480px);
-  }
-  .ans {
-    font-family: inherit;
-    font-size: clamp(24px, 5.5vw, 40px);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: #fff;
-    background: linear-gradient(160deg, rgba(255,255,255,0.13), rgba(255,255,255,0.06));
-    border: 2px solid rgba(255,255,255,0.18);
-    border-radius: 14px;
-    padding: 18px 8px;
-    cursor: pointer;
-    transition: transform 0.06s, background 0.06s, box-shadow 0.12s;
-    box-shadow: 0 6px 18px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.08);
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .ans:hover { background: rgba(255,255,255,0.16); box-shadow: 0 8px 22px rgba(0,0,0,.3), 0 0 18px rgba(46,196,182,.12); }
-  .ans:active { transform: scale(0.95); }
-  .ans.good { background: linear-gradient(160deg,#35d8c8,#1fae9f); border-color: #2ec4b6; box-shadow: 0 0 24px rgba(46,196,182,.5); }
-  .ans.bad  { background: linear-gradient(160deg,#f0566a,#c92a3d); border-color: #e63946; box-shadow: 0 0 24px rgba(230,57,70,.5); }
-  .ans .key {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.45;
-    margin-bottom: 2px;
-  }
-
-  /* ---- overlay screens ---- */
-  #overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(20,22,39,0.94);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    text-align: center;
-    padding: 24px;
-    z-index: 10;
-  }
-  #overlay.hidden { display: none; }
-  #ov-title {
-    font-size: clamp(38px, 8vw, 72px);
-    font-weight: 900;
-    letter-spacing: 1px;
-    filter: drop-shadow(0 0 26px rgba(46,196,182,.3));
-  }
-  #ov-title .accent { color: #2ec4b6; text-shadow: 0 0 22px rgba(46,196,182,.55); }
-  #ov-body {
-    font-size: clamp(15px, 2.8vw, 20px);
-    opacity: 0.85;
-    line-height: 1.6;
-    max-width: 560px;
-  }
-  #ov-stats {
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .stat {
-    background: rgba(255,255,255,0.09);
-    border-radius: 12px;
-    padding: 12px 22px;
-    min-width: 110px;
-  }
-  .stat .v { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .stat .k { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.55; }
-  #ov-btn {
-    font-family: inherit;
-    font-size: 19px;
-    font-weight: 800;
-    letter-spacing: 1px;
-    padding: 15px 42px;
-    border: none;
-    border-radius: 12px;
-    background: linear-gradient(160deg,#35d8c8,#189a8d);
-    color: #0a1a18;
-    cursor: pointer;
-    transition: transform 0.08s, filter 0.12s;
-    box-shadow: 0 8px 26px rgba(46,196,182,.35), inset 0 1px 0 rgba(255,255,255,.35);
-    touch-action: manipulation;
-  }
-  #ov-btn:hover { transform: scale(1.05); filter: brightness(1.08); }
-  .hint { font-size: 13px; opacity: 0.5; }
-
-  /* level-up toast */
-  #toast {
-    position: fixed;
-    top: 18%;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: clamp(22px, 4.5vw, 36px);
-    font-weight: 800;
-    color: #ffb703;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 5;
-    text-shadow: 0 2px 12px rgba(0,0,0,0.5);
-  }
-  #toast.show { animation: toastPop 0.9s ease-out; }
-  @keyframes toastPop {
-    0%   { opacity: 0; transform: translateX(-50%) scale(0.6); }
-    20%  { opacity: 1; transform: translateX(-50%) scale(1.1); }
-    40%  { transform: translateX(-50%) scale(1); }
-    80%  { opacity: 1; }
-    100% { opacity: 0; }
+  @media (prefers-reduced-motion:reduce) {
+    .motion-streak, .float-pts { animation:none }
+    .float-pts { display:none }
   }
 </style>
 
 <script>window.__arcadeNativeUpgrade = {"id": 60, "name": "Two-Step Sprint", "description": "Some equations combine multiplication and addition or subtraction. Use order of operations."}; const arcadeVariant = new URLSearchParams(location.search).get("mode") === "plus" || new URLSearchParams(location.search).get("plus") === "1";</script>
-<!-- daylight:late -->
-<link rel="stylesheet" href="../assets/stage-light.css?v=daylight1">
-<!-- /daylight:late -->
 </head>
 <body>
-
-<div id="timebar"><div id="timefill"></div></div>
-
-<div id="hud">
-  <div class="hud-item"><span class="hud-label">Score</span><span id="score">0</span><span id="floatAnchor"></span></div>
-  <div class="hud-item mid"><span class="hud-label">Level</span><span id="level">1</span></div>
-  <div class="hud-item right"><span class="hud-label">Streak</span><span id="streak">0</span></div>
-</div>
-
-<div id="stage">
-  <div id="equation">3 + 4 = <span class="q">?</span></div>
-  <div id="answers"></div>
-</div>
-
-<div id="toast"></div>
-
-<div id="overlay">
-  <div id="ov-title">Math <span class="accent">Sprint</span></div>
-  <div id="ov-body">
-    Solve as many problems as you can in <b>60 seconds</b>.<br>
-    Difficulty ramps up every 15s &middot; correct answers build a streak bonus &middot;
-    wrong answers cost <b>2 seconds</b>.
-  </div>
-  <div id="ov-stats"></div>
-  <button id="ov-btn">Start</button>
-  <div class="hint">Click an answer or press keys 1&ndash;4 &middot; Enter to start</div>
-</div>
+<main class="race-shell">
+  <header class="mast">
+    <span class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15h16M2 10h11M5 5h13" fill="none" stroke="currentColor" stroke-width="2"/></svg>100 Games Arcade</span>
+    <span class="race-mode" id="race-mode">Classic</span>
+  </header>
+  <section id="overlay" aria-labelledby="ov-title">
+    <div class="brief">
+      <div class="eyebrow" id="race-kicker">60-second number race</div>
+      <h1 id="ov-title">Math <span class="accent">Sprint</span></h1>
+      <div id="ov-body">Build a streak before the clock runs out. A wrong answer costs <strong>2 seconds.</strong></div>
+      <div id="ov-stats" hidden></div>
+      <button id="ov-btn" type="button">Start</button>
+      <p class="hint" id="race-hint">Tap an answer or press 1–4.</p>
+    </div>
+    <figure class="race-illustration" aria-hidden="true">
+      <svg viewBox="0 0 440 360" preserveAspectRatio="xMidYMid slice">
+        <defs><pattern id="finish-check" width="22" height="22" patternUnits="userSpaceOnUse"><path fill="#ffefc6" d="M0 0h11v11H0zm11 11h11v11H11z"/></pattern></defs>
+        <path fill="#202733" d="M0 0h440v360H0z"/>
+        <g fill="none" stroke-width="4" transform="rotate(-22 220 180)">
+          <path stroke="#d54d33" stroke-width="65" d="M-90 223H540"/><path stroke="#ff8256" stroke-width="65" d="M-90 153H540"/>
+          <path stroke="#ffe1a0" d="M-90 119H540m-630 68H540m-630 70H540"/>
+          <path class="motion-streak" stroke="#ffe1a0" opacity=".55" d="M-90 144H540m-630 78H540"/>
+          <path fill="url(#finish-check)" d="M351 118h22v140h-22z"/>
+        </g>
+        <g transform="translate(219 173) rotate(-12)">
+          <path stroke="#11141d" stroke-width="13" d="M0-75v-28m-19-1h38m36 45 14-14"/>
+          <circle r="76" fill="#fff1c8" stroke="#11141d" stroke-width="9"/>
+          <circle r="61" fill="#30394b" stroke="#b57c52" stroke-width="3"/>
+          <path d="M0-54v11m0 86v11m-54-54h11m86 0h11" stroke="#ffe6ae" stroke-width="4"/>
+          <path d="M0 0l25-36" stroke="#ff6942" stroke-linecap="round" stroke-width="6"/><circle r="6" fill="#ffe6ae"/>
+        </g>
+        <g font-family="monospace" font-size="26" font-weight="bold" fill="#ffe5a4"><text x="64" y="109">×</text><text x="323" y="265">÷</text><text x="62" y="284">+</text></g>
+      </svg>
+    </figure>
+  </section>
+  <section id="race-play" aria-label="Math Sprint race" hidden>
+    <div class="race-clock">
+      <div id="clock" aria-label="Seconds remaining"><span id="seconds">60</span><small> s</small></div>
+      <div id="timebar" aria-hidden="true"><div id="timefill"></div></div>
+    </div>
+    <div id="hud">
+      <div class="hud-item"><span class="hud-label">Score</span><span id="score">0</span></div>
+      <div class="hud-item"><span class="hud-label">Level</span><span id="level">1</span></div>
+      <div class="hud-item"><span class="hud-label">Streak</span><span id="streak">0</span></div>
+    </div>
+    <div id="stage">
+      <ol class="race-splits" aria-label="Difficulty levels"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
+      <div id="equation" aria-live="polite" aria-atomic="true">3 + 4 = <span class="q">?</span></div>
+      <div id="answers"></div>
+      <p id="toast" role="status"></p>
+    </div>
+  </section>
+</main>
 
 <script>
 (function () {
@@ -283,11 +181,23 @@
   var ovStats = document.getElementById('ov-stats');
   var ovBtn = document.getElementById('ov-btn');
   var toastEl = document.getElementById('toast');
+  var play = document.getElementById('race-play');
+  var secondsEl = document.getElementById('seconds');
+  var clockEl = document.getElementById('clock');
+  var kicker = document.getElementById('race-kicker');
+  var hint = document.getElementById('race-hint');
+  var splits = document.querySelectorAll('.race-splits li');
+  var resultTarget = document.getElementById('race-mode');
+  if (arcadeVariant) {
+    resultTarget.textContent = 'Two-Step';
+    ovBody.innerHTML = 'Use order of operations to build a streak. A wrong answer costs <strong>2 seconds.</strong>';
+  }
   var scoreHud = document.querySelector('.hud-item');
 
   var score, streak, bestStreak, correct, answered;
-  var endTime, timerId, lock, current, level;
+  var endTime, timerId, questionId, lock, current, level, running = false, pauseSeenAt = null;
   var bestScore = loadBest();
+  if (bestScore > 0) hint.textContent = 'Personal best: ' + bestScore + ' · Tap an answer or press 1–4.';
 
   function loadBest() {
     try { return parseInt(localStorage.getItem('mathSprintBest'), 10) || 0; }
@@ -367,35 +277,53 @@
     return lv;
   }
 
+  function updateSplits() {
+    splits.forEach(function (split, i) {
+      split.classList.toggle('cleared', i < level);
+      if (i === level) split.setAttribute('aria-current', 'step');
+      else split.removeAttribute('aria-current');
+    });
+  }
+
   function nextQuestion() {
+    if (!running) return;
+    if (window.AAA?.isPaused()) {
+      questionId = setTimeout(nextQuestion, 50);
+      return;
+    }
+    resumeClock();
+    if (endTime <= Date.now()) return;
     var elapsed = DURATION - (endTime - Date.now());
     var lv = levelFor(Math.max(0, elapsed));
     if (lv !== level) {
       level = lv;
       levelEl.textContent = lv + 1;
-      showToast('Level ' + (lv + 1) + ' — faster!');
+      updateSplits();
       if (window.AAA) AAA.sfx.level();
     }
     current = makeQuestion(lv);
     eqEl.innerHTML = current.text + ' = <span class="q">?</span>';
     var choices = makeChoices(current.ans);
+    var keepFocus = answersEl.contains(document.activeElement);
     answersEl.innerHTML = '';
     choices.forEach(function (c, i) {
       var btn = document.createElement('button');
       btn.className = 'ans';
       btn.dataset.val = c;
-      btn.innerHTML = '<span class="key">' + (i + 1) + '</span>' + c;
-      btn.addEventListener('pointerdown', function (e) { e.preventDefault(); answer(btn); });
+      btn.type = 'button';
+      btn.setAttribute('aria-label', String(c));
+      btn.setAttribute('aria-keyshortcuts', String(i + 1));
+      btn.innerHTML = '<span class="key" aria-hidden="true">' + (i + 1) + '</span><span>' + c + '</span><span class="answer-mark" aria-hidden="true"></span>';
+      btn.addEventListener('click', function () { answer(btn); });
       answersEl.appendChild(btn);
     });
+    if (keepFocus) answersEl.firstElementChild.focus({preventScroll:true});
     lock = false;
   }
 
-  function showToast(msg) {
+  function showToast(msg, tone) {
     toastEl.textContent = msg;
-    toastEl.classList.remove('show');
-    void toastEl.offsetWidth;
-    toastEl.classList.add('show');
+    toastEl.dataset.tone = tone || '';
   }
 
   function floatPts(text, neg) {
@@ -428,7 +356,9 @@
   }
 
   function answer(btn) {
-    if (lock) return;
+    if (!running || lock || window.AAA?.isPaused()) return;
+    resumeClock();
+    if (endTime <= Date.now()) return;
     lock = true;
     answered++;
     var good = btn.dataset.val === String(current.ans);
@@ -444,54 +374,80 @@
       correct++;
       flash(true);
       floatPts('+' + pts, false);
+      showToast('Correct · +' + pts + ' points' + (streak % 5 === 0 ? ' · ' + streak + ' in a row!' : ''), 'good');
       if (window.AAA) { AAA.sfx.coin(); if (streak > 0 && streak % 5 === 0) { AAA.sfx.power(); AAA.flash(0.1); } }
     } else {
       btn.classList.add('bad');
       streak = 0;
-      endTime = Math.max(Date.now() + 500, endTime - PENALTY);
+      endTime = Math.max(Date.now(), endTime - PENALTY);
       flash(false);
       floatPts('-2s', true);
+      showToast('Last answer: ' + current.ans + ' · −2 seconds', 'bad');
       if (window.AAA) AAA.sfx.error();
     }
     updateHud();
-    setTimeout(nextQuestion, good ? 160 : 420);
+    questionId = setTimeout(nextQuestion, good ? 160 : 420);
   }
 
   var lastTickSec = -1;
+  function resumeClock() {
+    if (pauseSeenAt !== null) {
+      endTime += Date.now() - pauseSeenAt;
+      pauseSeenAt = null;
+    }
+  }
   function tick() {
+    if (window.AAA?.isPaused()) {
+      if (pauseSeenAt === null) pauseSeenAt = Date.now();
+      timerId = setTimeout(tick, 50);
+      return;
+    }
+    resumeClock();
     var left = endTime - Date.now();
     if (left <= 0) { finish(); return; }
-    var pct = left / DURATION * 100;
-    fillEl.style.width = pct + '%';
+    fillEl.style.transform = 'scaleX(' + Math.min(1,left / DURATION) + ')';
     fillEl.classList.toggle('low', left < 10000);
     var sec = Math.ceil(left / 1000);
-    if (left < 10500 && sec !== lastTickSec) {
+    if (sec !== lastTickSec) {
       lastTickSec = sec;
-      if (window.AAA && sec <= 10) AAA.sfx.tick();
+      secondsEl.textContent = sec;
+      clockEl.setAttribute('aria-label', sec + ' seconds remaining');
+      if (sec <= 10 && window.AAA) AAA.sfx.tick();
     }
     timerId = setTimeout(tick, 50);
   }
 
   function start() {
+    if (running || window.AAA?.isPaused()) return;
+    running = true;
     score = 0; streak = 0; bestStreak = 0; correct = 0; answered = 0; level = 0;
     lastTickSec = -1;
+    pauseSeenAt = null;
     levelEl.textContent = '1';
     endTime = Date.now() + DURATION;
     overlay.classList.add('hidden');
+    play.hidden = false;
+    updateSplits();
+    showToast('Build a streak');
     fillEl.classList.remove('low');
-    fillEl.style.width = '100%';
+    fillEl.style.transform = 'scaleX(1)';
     updateHud();
     nextQuestion();
+    answersEl.firstElementChild?.focus({preventScroll:true});
     tick();
   }
 
   function finish() {
+    if (!running) return;
+    running = false;
     clearTimeout(timerId);
+    clearTimeout(questionId);
     var newBest = score > bestScore;
     if (newBest) { bestScore = score; saveBest(score); }
     if (window.AAA) { if (newBest) { AAA.sfx.win(); AAA.flash(0.25); } else AAA.sfx.over(); }
     var acc = answered ? Math.round(correct / answered * 100) : 0;
-    ovTitle.innerHTML = 'Time<span class="accent">!</span>';
+    ovTitle.innerHTML = 'Race <span class="accent">finished.</span>';
+    kicker.textContent = newBest ? 'New personal best' : 'Finish line';
     ovBody.innerHTML =
       'You solved <b>' + correct + '</b> of <b>' + answered + '</b> problems.';
     ovStats.innerHTML =
@@ -499,19 +455,24 @@
       '<div class="stat"><div class="v">' + bestStreak + '</div><div class="k">Best streak</div></div>' +
       '<div class="stat"><div class="v">' + acc + '%</div><div class="k">Accuracy</div></div>' +
       '<div class="stat"><div class="v">' + bestScore + '</div><div class="k">Best score</div></div>';
-    ovStats.style.display = 'flex';
+    ovStats.hidden = false;
+    hint.textContent = 'Tap Play again for a fresh set of questions.';
     ovBtn.textContent = 'Play again';
+    play.hidden = true;
     overlay.classList.remove('hidden');
+    ovBtn.focus({preventScroll:true});
   }
 
   ovBtn.addEventListener('click', start);
 
   window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey || window.AAA?.isPaused()) return;
     if (!overlay.classList.contains('hidden')) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start(); }
+      if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); start(); }
       return;
     }
-    var n = parseInt(e.key, 10);
+    if (!/^[1-4]$/.test(e.key)) return;
+    var n = Number(e.key);
     if (n >= 1 && n <= 4) {
       var btn = answersEl.children[n - 1];
       if (btn) answer(btn);
