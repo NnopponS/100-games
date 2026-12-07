@@ -58,6 +58,12 @@
   }
   #guessInput:focus { border-color: #ffd166; }
   #guessInput:disabled { opacity: 0.4; }
+  @media (max-width: 480px) {
+    #inputRow { flex-wrap: wrap; }
+    #guessInput { min-width: 0; flex-basis: 80px; }
+    #inputRow > button { min-height: 44px; }
+    #inputRow > button:not(#guessBtn) { flex-basis: 100%; margin: 0 !important; }
+  }
   button {
     background: #2a3a5a;
     color: #eee;

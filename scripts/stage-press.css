@@ -1,0 +1,182 @@
+/* Press: the visual frame of an Arcade cabinet, separate from the game surface.
+   Never change canvas or board dimensions, collision, swatch colors or pointer routes. */
+html:root[data-arcade-stage]:not([data-arcade-stage="60"]) body {
+  background-color:var(--press-paper);
+  background-image:var(--press-art), var(--press-pattern),
+    radial-gradient(ellipse at 48% 46%, #fffdf8 0%, transparent 73%);
+  background-repeat:no-repeat,repeat,no-repeat;
+  background-position:right max(2vw,10px) bottom max(1.4vw,6px),center,center;
+  background-size:clamp(170px,29vw,420px) auto, var(--press-repeat),cover;
+}
+
+:root[data-arcade-stage] { accent-color:var(--press-emph); }
+
+/* Opt into themed emphasis only on recognizable primary controls. Avoid
+   games' own swatches, pieces, sounds, menu tabs and controls of unknown intent. */
+html:root[data-arcade-stage] :is(#startBtn,#restartBtn,#startButton,#playAgain,#playAgainBtn,#ov-btn,#menuStart,.start-button,.restart-button):is(button,[role="button"]) {
+  border-color:var(--press-ink);
+  border-radius:.22rem;
+  background-color:var(--press-signal);
+  background-image:none;
+  color:var(--press-ink);
+  text-shadow:none;
+  box-shadow:0 0 0 1px var(--press-ink),3px 3px 0 var(--press-ink);
+}
+html:root[data-arcade-stage] :is(#startBtn,#restartBtn,#startButton,#playAgain,#playAgainBtn,#ov-btn,#menuStart,.start-button,.restart-button):is(button,[role="button"]):hover:not(:disabled) {
+  background-color:var(--press-wash);
+}
+html:root[data-arcade-stage] :is(button,input,select,textarea,[role="button"]):focus-visible {
+  outline:2px solid var(--press-emph);
+  outline-offset:3px;
+}
+/* Lightweight engraved rails on existing score areas, not a second HUD. */
+html:root[data-arcade-stage] :is(#hud,.hud,#scoreboard,.hud-stats) {
+  font-variant-numeric:tabular-nums;
+}
+html:root[data-arcade-stage] :is(#hud,.hud,#scoreboard) :is(.stat,.hud-item,.hud-box,.score-pill,.scorebox) {
+  border-radius:3px;
+  box-shadow:inset 0 -2px 0 var(--press-wash);
+}
+/* Outer borders only: do not intercept touches or alter any layout box. */
+html:root[data-arcade-stage] :is(#wrap,#boardWrap,.board-wrap,.game-frame):has(> canvas) {
+  outline:1px solid var(--press-ink);
+  outline-offset:-1px;
+  box-shadow:4px 4px 0 var(--press-ink);
+}
+html:root[data-arcade-stage] h1:first-child {
+  text-wrap:balance;
+}
+@media(max-width:540px) {
+  html:root[data-arcade-stage]:not([data-arcade-stage="60"]) body {
+    background-position:right 6px bottom 4px,center,center;
+    background-size:clamp(128px,47vw,250px) auto,var(--press-repeat),cover;
+  }
+  html:root[data-arcade-stage] :is(#wrap,#boardWrap,.board-wrap,.game-frame):has(> canvas) {
+    box-shadow:2px 2px 0 var(--press-ink);
+  }
+}
+@media(max-height:500px) and (orientation:landscape) {
+  html:root[data-arcade-stage]:not([data-arcade-stage="60"]) body {
+    background-size:clamp(125px,24vw,260px) auto,var(--press-repeat),cover;
+  }
+}
+@media(forced-colors:active) {
+  html:root[data-arcade-stage]:not([data-arcade-stage="60"]) body { background-image:none; }
+}
+
+/* Tailored first-screen treatments: graphic title panels for games that have
+   an existing briefing layer. These never overlay an active playfield. */
+html:root[data-arcade-stage="02"] #overlay,
+html:root[data-arcade-stage="20"] #overlay,
+html:root[data-arcade-stage="97"] .ov {
+  background:var(--press-paper);
+  background-image:repeating-linear-gradient(0deg,transparent 0 29px,var(--press-faint) 29px 30px);
+  backdrop-filter:none;
+  border-radius:0;
+}
+html:root[data-arcade-stage="07"] :is(#startOverlay,#overOverlay) .box {
+  padding:clamp(13px,4.5vw,30px);
+  background:var(--press-paper);
+  border:1px solid var(--press-ink);
+  border-radius:3px;
+  box-shadow:5px 5px 0 var(--press-ink);
+}
+html:root[data-arcade-stage="07"] :is(#startOverlay,#overOverlay) .box .best-line:empty {
+  display:none;
+}
+html:root[data-arcade-stage="02"] #overlay::before,
+html:root[data-arcade-stage="07"] #startOverlay .box::before,
+html:root[data-arcade-stage="20"] #overlay::before,
+html:root[data-arcade-stage="97"] .ov::before {
+  content:"";
+  display:block;
+  inline-size:clamp(63px,32vw,142px);
+  block-size:clamp(37px,12vh,82px);
+  margin:0 auto 8px;
+  background:var(--press-stamp,var(--press-art)) center / contain no-repeat,var(--press-faint);
+  border:1px solid var(--press-wash);
+  flex:none;
+}
+html:root[data-arcade-stage="02"] #overlay h2,
+html:root[data-arcade-stage="07"] :is(#startOverlay,#overOverlay) h2,
+html:root[data-arcade-stage="20"] #overlay h1,
+html:root[data-arcade-stage="97"] .ov .title {
+  color:var(--press-ink);
+  -webkit-text-fill-color:var(--press-ink);
+  text-shadow:none;
+  filter:none;
+}
+html:root[data-arcade-stage="07"] :is(#startOverlay,#overOverlay) p,
+html:root[data-arcade-stage="20"] #overlay p,
+html:root[data-arcade-stage="97"] .ov p {
+  color:var(--press-ink);
+}
+
+/* Num pad and clues must carry a high-contrast value on daylight paper.
+   Keep the existing visual distinctions for editable, selected and wrong. */
+html:root[data-arcade-stage="33"] {
+  --given:#1a2840; --user:#0c4c8f; --bad:#9b2529; --dim:#4c586b;
+  --board-bg:#fffdf7; --line:#bdc3c7; --line-strong:#597284;
+  --sel:#afdaee; --rel:#e9f4f8; --same:#cce7f4;
+}
+html:root[data-arcade-stage="33"] #board {
+  box-shadow:3px 3px 0 var(--press-ink);
+  border-radius:3px;
+}
+html:root:is([data-arcade-stage="09"],[data-arcade-stage="33"]) #newBtn,
+html:root[data-arcade-stage="07"] #againBtn {
+  color:var(--press-ink);
+  background:var(--press-signal);
+  border:1px solid var(--press-ink);
+  border-radius:3px;
+  box-shadow:3px 3px 0 var(--press-ink);
+}
+html:root:is([data-arcade-stage="09"],[data-arcade-stage="33"]) #newBtn:hover,
+html:root[data-arcade-stage="07"] #againBtn:hover {
+  background:var(--press-wash);
+}
+/* Preserve accessibility order while giving the touch canvas visible room. */
+@media(max-width:620px) and (orientation:portrait) {
+  html:root[data-arcade-stage="33"] body { padding-top:52px; }
+  html:root[data-arcade-stage="33"] #app { gap:10px; }
+  html:root[data-arcade-stage="68"] body { display:block; padding:51px 10px 14px; }
+  html:root[data-arcade-stage="68"] .app { display:grid; gap:8px; inline-size:100%; justify-content:stretch; }
+  html:root[data-arcade-stage="68"] .canvas-wrap {
+    grid-row:1;
+    inline-size:min(100%,370px);
+    padding:4px;
+    justify-self:center;
+    text-align:center;
+    border-radius:3px;
+    border:1px solid var(--press-ink);
+    box-shadow:3px 3px 0 var(--press-ink);
+  }
+  html:root[data-arcade-stage="68"] .panel {
+    inline-size:100%;
+    max-width:460px;
+    justify-self:center;
+    padding:8px;
+    border-radius:3px;
+    background:var(--press-paper);
+  }
+  html:root[data-arcade-stage="68"] h1 { font-size:1rem; margin-bottom:5px; }
+  html:root[data-arcade-stage="68"] h2 { margin:8px 0 4px; }
+  html:root[data-arcade-stage="68"] .tool-btn { min-height:39px; }
+  html:root[data-arcade-stage="68"] .tools { gap:4px; flex-wrap:wrap; }
+  html:root[data-arcade-stage="68"] .swatches { grid-template-columns:repeat(9,minmax(0,1fr)); gap:4px; }
+}
+@media(max-height:410px) and (orientation:landscape) {
+  html:root[data-arcade-stage="02"] #overlay::before,
+  html:root[data-arcade-stage="07"] #startOverlay .box::before,
+  html:root[data-arcade-stage="20"] #overlay::before,
+  html:root[data-arcade-stage="97"] .ov::before { inline-size:76px; block-size:44px; margin-bottom:4px; }
+  html:root[data-arcade-stage="07"] :is(#startOverlay,#overOverlay) .box { padding:10px 25px; }
+  html:root[data-arcade-stage="07"] :is(#startOverlay,#overOverlay) .box p { line-height:1.22; }
+}
+
+/* The number input's default intrinsic width exceeded the 390px grid. */
+@media(max-width:540px) {
+  html:root[data-arcade-stage="29"] #game { padding-inline:clamp(12px,4vw,22px); }
+  html:root[data-arcade-stage="29"] #guessInput { min-width:0; width:0; min-height:44px; }
+  html:root[data-arcade-stage="29"] #guessBtn { flex:none; min-height:44px; }
+}

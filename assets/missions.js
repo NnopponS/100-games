@@ -11,7 +11,8 @@
   const today = new Date().toISOString().slice(0, 10);
   const date = exactDate.test(queryDate) && queryDate === today ? queryDate : null;
   const trial = date !== null || params.get('mode') === 'trial';
-  const plus = !trial && (params.get('mode') === 'plus' || params.get('plus') === '1');
+  const practiceMode = !trial && params.get('mode') === 'practice';
+  const plus = !trial && !practiceMode && (params.get('mode') === 'plus' || params.get('plus') === '1');
   function medalFor(goals, value, lower) {
     if (!Number.isFinite(value)) return 0;
     return goals.reduce((medal, goal, index) => (lower ? value <= goal : value >= goal) ? index + 1 : medal, 0);
@@ -39,7 +40,7 @@
     button.id = 'arcadeMissionButton';
     button.className = 'mission-button';
     button.setAttribute('aria-haspopup', 'dialog');
-    button.textContent = date ? 'Daily Trial' : trial ? 'Medal Trial' : plus ? 'Arcade+ Modes' : 'Modes';
+    button.textContent = date ? 'Daily Trial' : trial ? 'Medal Trial' : practiceMode ? 'Practice' : plus ? 'Arcade+ Modes' : 'Modes';
     const style = document.createElement('style');
     style.textContent = `
       #arcadeMissionButton { padding:0 9px;background:#dde9ff;color:#143777;min-height:30px;min-width:61px }
@@ -63,6 +64,7 @@
       .mission-panel li span {font-weight:750;font-size:13px}
       .mission-status {font-weight:750;color:#1d365e !important}
       .mission-rules {font-size:13px}
+      .mission-panel .mission-tip {padding:10px 12px;border-left:3px solid #ce7f18;background:#fff5dc;color:#4c3618}
       .mission-panel footer {margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
       .mission-panel button {color:#163254;background:#e8eef8;border-radius:10px;min-height:42px;padding:0 12px;font-size:14px}
       .mission-panel .mission-primary {background:#2458d0;color:#fff}
@@ -81,11 +83,12 @@
       <p class="mission-note"></p>
       <p class="mission-feature"></p>
       <ol aria-label="Medal targets"></ol>
+      <p class="mission-tip" hidden></p>
       <p class="mission-status" role="status"></p>
       <p class="mission-rules"></p>
       <footer><button type="button" class="mission-primary">Play Medal Trial</button><button type="button" class="mission-plus">Play Arcade+</button><button type="button" class="mission-practice">Keep playing Classic</button></footer>
     `;
-    dialog.querySelector('.eyebrow').textContent = date ? `Daily Trial · ${date} UTC` : trial ? 'Medal Trial · Arcade mode' : plus ? 'Arcade+ · Arcade mode' : 'Classic · Arcade mode';
+    dialog.querySelector('.eyebrow').textContent = date ? `Daily Trial · ${date} UTC` : trial ? 'Medal Trial · Arcade mode' : practiceMode ? 'Practice · No medal timer' : plus ? 'Arcade+ · Arcade mode' : 'Classic · Arcade mode';
     dialog.querySelector('h2').textContent = label;
     dialog.querySelector('.mission-note').textContent = note;
     const medalList = goals.map((goal, i) => {
@@ -122,8 +125,19 @@
       window.ArcadeAudioLifecycle?.destroy();
       location.assign(url);
     }
-    practice.textContent = trial || plus ? 'Return to Classic' : 'Keep playing Classic';
-    practice.onclick = () => trial || plus ? selectMode('classic') : dialog.close();
+    const tip = dialog.querySelector('.mission-tip');
+    if (practiceMode) {
+      const firstGoal = Number.isFinite(goals[0]) ? (lower ? '≤ ' : '') + nice(goals[0]) : null;
+      tip.hidden = false;
+      tip.textContent = id === 60
+        ? 'Choose a skill to drill, then answer 10 questions. No countdown and no penalty for mistakes.'
+        : firstGoal ? `Try this first: ${label} · ${firstGoal}. Restart whenever you want.`
+        : 'Start with the objective above. Restart whenever you want.';
+      dialog.querySelector('.mission-feature').hidden = true;
+      dialog.querySelector('ol').hidden = true;
+    }
+    practice.textContent = practiceMode ? 'Return to Classic' : 'Practice';
+    practice.onclick = () => selectMode(practiceMode ? 'classic' : 'practice');
     plusButton.hidden = plus;
     plusButton.onclick = () => selectMode('plus');
     root.append(style, dialog);
@@ -142,20 +156,22 @@
       button.dataset.medal = String(shownMedal);
       button.dataset.state = active ? 'active' : armed ? 'armed' : expired ? 'expired' : wonGold ? 'gold' : 'idle';
       const clock = secondsText(clamped(Math.ceil(remaining / 1000)));
-      button.textContent = active ? clock + (medal ? ' · ' + medalNames[medal] : '') : (date ? 'Daily Trial' : trial ? 'Medal Trial' : plus ? 'Arcade+ Modes' : 'Modes');
-      button.setAttribute('aria-label', `${date ? 'Daily Trial' : trial ? 'Medal Trial' : plus ? 'Arcade+ modes' : 'Arcade modes'}: ${label}${active ? ', ' + clock + ' remaining' : ''}`);
+      button.textContent = active ? clock + (medal ? ' · ' + medalNames[medal] : '') : (date ? 'Daily Trial' : trial ? 'Medal Trial' : practiceMode ? 'Practice' : plus ? 'Arcade+ Modes' : 'Modes');
+      button.setAttribute('aria-label', `${date ? 'Daily Trial' : trial ? 'Medal Trial' : practiceMode ? 'Practice' : plus ? 'Arcade+ modes' : 'Arcade modes'}: ${label}${active ? ', ' + clock + ' remaining' : ''}`);
       for (let i = 0; i < medalList.length; i++) medalList[i].classList.toggle('earned', shownMedal > i);
-      const statusText = active
+      const statusText = practiceMode ? 'Only Medal Trial awards medals.' : active
         ? `${clock} left · ${nice(best)}${medal ? ' · ' + medalNames[medal] : ''}`
         : armed ? 'Ready. The timer starts with your first game input.'
         : expired ? `Time’s up · ${nice(best)} · ${medalNames[medal]}`
         : wonGold ? `Gold earned · ${nice(best)}`
         : record ? `Personal best: ${nice(record.best)} · ${medalNames[record.medal]}` : 'No medals recorded on this device yet.';
       if (status.textContent !== statusText) status.textContent = statusText;
-      rules.textContent = trial
+      rules.textContent = practiceMode
+        ? (id === 60 ? 'Practice scores do not change your Classic record.' : 'No added medal timer. The game’s own timer and rules still apply.')
+        : trial
         ? `${secondsText(seconds)} of active play. The challenge clock pauses while hidden. Your best native performance counts; the trial does not modify your regular scores.`
         : `${plus ? 'Arcade+ changes the play rules, with no extra clock.' : 'Classic has no extra timer.'} Medal Trial gives you ${secondsText(seconds)} to hit this game’s medal targets, with a separate record.`;
-      primary.textContent = !trial ? 'Play Medal Trial' : active ? 'Resume trial' : armed ? 'Begin trial' : 'Retry trial';
+      primary.textContent = practiceMode ? 'Start practice' : !trial ? 'Play Medal Trial' : active ? 'Resume trial' : armed ? 'Begin trial' : 'Retry trial';
     }
     function persist() {
       const better = (next, old) => !old || next.medal > old.medal || (next.medal === old.medal && (lower ? next.best < old.best : next.best > old.best));
@@ -238,6 +254,7 @@
     });
     dialog.addEventListener('keydown', event => event.stopPropagation());
     primary.onclick = () => {
+      if (practiceMode) { returnToPlay = true; dialog.close(); return; }
       if (!trial) { selectMode('trial'); return; }
       if (!active && !armed) { location.reload(); return; }
       returnToPlay = true;
@@ -254,6 +271,7 @@
     window.setInterval(() => update(performance.now()), 125);
     render();
     if (trial) { arm(); open(); }
+    if (practiceMode && id !== 60) open();
     if (changed) button.dataset.canvasMission = 'true';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });

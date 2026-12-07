@@ -28,6 +28,8 @@
   #ov-title { margin:10px 0 13px; font-size:clamp(2.35rem,7.2vw,5rem); font-weight:950; text-transform:uppercase; letter-spacing:-.095em; line-height:.88; }
   #ov-title .accent { display:block; color:#bc341b; }
   #ov-body { color:#3e4451; margin-bottom:14px; }
+  .practice-skill { display:grid; gap:4px; margin:0 0 13px; font-size:.82rem; }
+  .practice-skill select { min-height:44px; width:100%; padding:4px 8px; font:inherit; color:inherit; background:#fff; border:1px solid var(--ink); }
   #ov-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 0 15px; }
   .stat { border-top:1px solid var(--line); padding-top:5px; }
   .stat .v { font-size:1.4rem; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums }
@@ -105,7 +107,7 @@
   }
 </style>
 
-<script>window.__arcadeNativeUpgrade = {"id": 60, "name": "Two-Step Sprint", "description": "Some equations combine multiplication and addition or subtraction. Use order of operations."}; const arcadeVariant = new URLSearchParams(location.search).get("mode") === "plus" || new URLSearchParams(location.search).get("plus") === "1";</script>
+<script>window.__arcadeNativeUpgrade = {"id": 60, "name": "Two-Step Sprint", "description": "Some equations combine multiplication and addition or subtraction. Use order of operations."}; const mathParams = new URLSearchParams(location.search); const arcadeVariant = mathParams.get("mode") !== "practice" && (mathParams.get("mode") === "plus" || mathParams.get("plus") === "1");</script>
 </head>
 <body>
 <main class="race-shell">
@@ -118,6 +120,9 @@
       <div class="eyebrow" id="race-kicker">60-second number race</div>
       <h1 id="ov-title">Math <span class="accent">Sprint</span></h1>
       <div id="ov-body">Build a streak before the clock runs out. A wrong answer costs <strong>2 seconds.</strong></div>
+      <label class="practice-skill" id="skill-label" hidden>Difficulty
+        <select id="practice-skill"><option value="0">Warm-up</option><option value="1">Mixed skills</option><option value="2">Times tables &amp; division</option><option value="3">Expert</option></select>
+      </label>
       <div id="ov-stats" hidden></div>
       <button id="ov-btn" type="button">Start</button>
       <p class="hint" id="race-hint">Tap an answer or press 1–4.</p>
@@ -164,6 +169,9 @@
 
 <script>
 (function () {
+  var drill = new URLSearchParams(location.search).get('mode') === 'practice';
+  var DRILL_COUNT = 10;
+  var skill = document.getElementById('practice-skill');
   var DURATION = 60000;
   var PENALTY = 2000;
   var LEVEL_AT = [0, 15000, 30000, 45000];
@@ -188,7 +196,16 @@
   var hint = document.getElementById('race-hint');
   var splits = document.querySelectorAll('.race-splits li');
   var resultTarget = document.getElementById('race-mode');
-  if (arcadeVariant) {
+  var clockUnit = document.querySelector('#clock small');
+  if (drill) {
+    resultTarget.textContent = 'Practice';
+    kicker.textContent = 'Untimed equation drill';
+    ovTitle.innerHTML = 'Math <span class="accent">Practice</span>';
+    ovBody.textContent = 'Answer 10 questions at your own pace. See the correct answer after any miss.';
+    document.getElementById('skill-label').hidden = false;
+    clockUnit.textContent = ' / 10';
+    ovBtn.textContent = 'Start drill';
+  } else if (arcadeVariant) {
     resultTarget.textContent = 'Two-Step';
     ovBody.innerHTML = 'Use order of operations to build a streak. A wrong answer costs <strong>2 seconds.</strong>';
   }
@@ -197,7 +214,7 @@
   var score, streak, bestStreak, correct, answered;
   var endTime, timerId, questionId, lock, current, level, running = false, pauseSeenAt = null;
   var bestScore = loadBest();
-  if (bestScore > 0) hint.textContent = 'Personal best: ' + bestScore + ' · Tap an answer or press 1–4.';
+  if (!drill && bestScore > 0) hint.textContent = 'Personal best: ' + bestScore + ' · Tap an answer or press 1–4.';
 
   function loadBest() {
     try { return parseInt(localStorage.getItem('mathSprintBest'), 10) || 0; }
@@ -292,9 +309,11 @@
       return;
     }
     resumeClock();
-    if (endTime <= Date.now()) return;
+    if (drill && answered === DRILL_COUNT) { finish(); return; }
+    if (!drill && endTime <= Date.now()) return;
+    if (drill) paintDrillProgress();
     var elapsed = DURATION - (endTime - Date.now());
-    var lv = levelFor(Math.max(0, elapsed));
+    var lv = drill ? Number(skill.value) : levelFor(Math.max(0, elapsed));
     if (lv !== level) {
       level = lv;
       levelEl.textContent = lv + 1;
@@ -358,7 +377,7 @@
   function answer(btn) {
     if (!running || lock || window.AAA?.isPaused()) return;
     resumeClock();
-    if (endTime <= Date.now()) return;
+    if (!drill && endTime <= Date.now()) return;
     lock = true;
     answered++;
     var good = btn.dataset.val === String(current.ans);
@@ -379,16 +398,21 @@
     } else {
       btn.classList.add('bad');
       streak = 0;
-      endTime = Math.max(Date.now(), endTime - PENALTY);
+      if (!drill) endTime = Math.max(Date.now(), endTime - PENALTY);
       flash(false);
-      floatPts('-2s', true);
-      showToast('Last answer: ' + current.ans + ' · −2 seconds', 'bad');
+      if (!drill) floatPts('-2s', true);
+      showToast('Last answer: ' + current.ans + (drill ? '' : ' · −2 seconds'), 'bad');
       if (window.AAA) AAA.sfx.error();
     }
     updateHud();
-    questionId = setTimeout(nextQuestion, good ? 160 : 420);
+    questionId = setTimeout(nextQuestion, drill ? (good ? 300 : 900) : (good ? 160 : 420));
   }
 
+  function paintDrillProgress() {
+    secondsEl.textContent = Math.min(answered + 1, DRILL_COUNT);
+    clockEl.setAttribute('aria-label', 'Question ' + Math.min(answered + 1, DRILL_COUNT) + ' of ' + DRILL_COUNT);
+    fillEl.style.transform = 'scaleX(' + answered / DRILL_COUNT + ')';
+  }
   var lastTickSec = -1;
   function resumeClock() {
     if (pauseSeenAt !== null) {
@@ -434,7 +458,7 @@
     updateHud();
     nextQuestion();
     answersEl.firstElementChild?.focus({preventScroll:true});
-    tick();
+    if (!drill) tick();
   }
 
   function finish() {
@@ -442,22 +466,22 @@
     running = false;
     clearTimeout(timerId);
     clearTimeout(questionId);
-    var newBest = score > bestScore;
+    var newBest = !drill && score > bestScore;
     if (newBest) { bestScore = score; saveBest(score); }
     if (window.AAA) { if (newBest) { AAA.sfx.win(); AAA.flash(0.25); } else AAA.sfx.over(); }
     var acc = answered ? Math.round(correct / answered * 100) : 0;
-    ovTitle.innerHTML = 'Race <span class="accent">finished.</span>';
-    kicker.textContent = newBest ? 'New personal best' : 'Finish line';
+    ovTitle.innerHTML = drill ? 'Drill <span class="accent">complete.</span>' : 'Race <span class="accent">finished.</span>';
+    kicker.textContent = drill ? 'Practice results' : newBest ? 'New personal best' : 'Finish line';
     ovBody.innerHTML =
       'You solved <b>' + correct + '</b> of <b>' + answered + '</b> problems.';
     ovStats.innerHTML =
       '<div class="stat"><div class="v">' + score + '</div><div class="k">Score</div></div>' +
       '<div class="stat"><div class="v">' + bestStreak + '</div><div class="k">Best streak</div></div>' +
       '<div class="stat"><div class="v">' + acc + '%</div><div class="k">Accuracy</div></div>' +
-      '<div class="stat"><div class="v">' + bestScore + '</div><div class="k">Best score</div></div>';
+      (drill ? '<div class="stat"><div class="v">' + correct + ' / ' + DRILL_COUNT + '</div><div class="k">Solved</div></div>' : '<div class="stat"><div class="v">' + bestScore + '</div><div class="k">Best score</div></div>');
     ovStats.hidden = false;
-    hint.textContent = 'Tap Play again for a fresh set of questions.';
-    ovBtn.textContent = 'Play again';
+    hint.textContent = drill ? 'Pick another difficulty or try another set.' : 'Tap Play again for a fresh set of questions.';
+    ovBtn.textContent = drill ? 'Another drill' : 'Play again';
     play.hidden = true;
     overlay.classList.remove('hidden');
     ovBtn.focus({preventScroll:true});

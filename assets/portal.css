@@ -45,3 +45,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,se
 .screen-exit{flex:none;align-self:flex-start;margin:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left));min-width:44px;min-height:44px;padding-block:5px;box-shadow:0 2px 6px #14214920}
 .screen-exit[hidden]{display:none!important}
 .game-presentation:fullscreen .player-mount,.player-overlay[data-presentation=immersive] .player-mount{width:100%;height:auto}
+
+/* A real viewport, with a separate exit rail for touch controls. The CSS
+   fallback uses the available app viewport, not a promise to hide browser UI. */
+.player-overlay[data-presentation] .player-bar{display:none}
+.player-overlay[data-presentation] .game-presentation{display:flex;flex-direction:column;height:100%;max-width:none;max-height:none}
+.player-overlay[data-presentation=immersive] .game-presentation{padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.game-presentation:-webkit-full-screen{display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none}
+.screen-status{position:absolute;inset-block-start:max(4px,env(safe-area-inset-top));inset-inline-end:max(10px,env(safe-area-inset-right));max-inline-size:calc(100% - 166px);min-block-size:44px;display:grid;align-items:center;text-align:end;color:var(--mute);font-size:.75rem;line-height:1.25;pointer-events:none}
+.screen-status[hidden]{display:none}
+#fullscreenBtn{min-width:44px;min-height:44px}
+
+/* Four modes stay on one readable row even at 320px. */
+@media(max-width:620px){.mode-picker{grid-column:1/-1;justify-self:stretch;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}.mode-button{min-height:42px;padding-inline:2px;text-align:center}}

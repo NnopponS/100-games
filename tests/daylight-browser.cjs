@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.ARCADE_PLAYWRIGHT || 'playwright');
 const root = path.resolve(__dirname, '..');
 const slugs = fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isDirectory() && /^\d{2,3}-/.test(e.name))
   .map(e=>e.name).sort((a,b)=>parseInt(a)-parseInt(b));
@@ -36,6 +36,7 @@ async function withGame(page,origin,slug){
       const rgb = s => [...String(s).matchAll(/[0-9.]+/g)].slice(0,3).map(m=>Number(m[0]));
       const bright = s => {const a=rgb(s);return a.length===3 && .2126*a[0]+.7152*a[1]+.0722*a[2]>=175;};
       const element = document.getElementById('aaa-arcade-host')?.shadowRoot?.getElementById('arcadeMissionButton');
+      const screen = document.getElementById('aaa-arcade-host')?.shadowRoot?.getElementById('btnScreen');
       const f = window.ARCADE_FEATURES?.find(f=>Number(f.id) === window.__arcadeMissionSource.id);
       const overflow = Math.max(doc.scrollWidth,document.body.scrollWidth)-innerWidth;
       const offenders = overflow > 2 ? Array.from(document.body.querySelectorAll('*')).map(el=>{
@@ -44,6 +45,8 @@ async function withGame(page,origin,slug){
       return { width:innerWidth, overflow, offenders,
         scheme:rootStyle.colorScheme || body.colorScheme, background:body.backgroundColor, rootBackground:rootStyle.backgroundColor,
         bright:bright(body.backgroundColor)||bright(rootStyle.backgroundColor),
+        screenVisible:!!(screen?.getBoundingClientRect().width && !screen?.hidden),
+        screenInViewport:screen ? (()=>{const r=screen.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1;})() : false,
         plus:element?.textContent.includes('Arcade+'), adapter:window.__arcadeMissionSource.id,
         feature:!!(f?.name && f?.description), audioIdle:window.ArcadeAudioLifecycle.state().running===0 };
     });
@@ -52,6 +55,7 @@ async function withGame(page,origin,slug){
     assert(summary.bright,`Expected bright real body/stage base: ${JSON.stringify(summary)}`);
     assert(summary.overflow <= 2,`Page scrolls horizontally: ${JSON.stringify(summary)}`);
     assert(summary.plus && summary.feature,'Native feature lost its discoverability/route');
+    assert(summary.screenVisible && summary.screenInViewport,'Standalone fullscreen control missing or outside viewport');
     assert(summary.audioIdle,'Unexpected audio without a title gesture');
     assert.deepEqual(faults,[]);
     return summary;
@@ -190,6 +194,8 @@ async function fullscreenScenarios(browser,origin) {
     await page.getByRole('button',{name:'Fullscreen',exact:true}).tap();
     await page.waitForFunction(()=>window.__fullRejects===1 && document.getElementById('playerOverlay').dataset.presentation==='immersive');
     assert(await page.getByRole('button',{name:'Exit fullscreen',exact:true}).isVisible());
+    assert.equal(await page.locator('#screenViewStatus').innerText(),'Browser controls may stay visible');
+    assert(await page.evaluate(()=>document.activeElement.id==='playerFrame'),'focus returns to the game frame');
     assert(await page.evaluate(()=>{
       const stage = document.getElementById('gamePresentation').getBoundingClientRect();
       const f = document.getElementById('playerFrame');
@@ -245,6 +251,84 @@ async function fullscreenScenarios(browser,origin) {
   } finally { await phone.close(); }
 }
 
+async function smallStageLayouts(browser,origin) {
+  const repaired = slugs.filter(s=>[5,13,29,32,35,62,64,85,91,93,94,97,98].includes(parseInt(s)));
+  for (const [width,height] of [[320,640], [844,390]]) {
+    const context = await browser.newContext({...mobile,viewport:{width,height}});
+    try {
+      let next = 0;
+      await Promise.all(Array.from({length:3},async()=>{
+        const page = await context.newPage();
+        try {
+          for (let i; (i=next++) < repaired.length;) {
+            const slug = repaired[i];
+            try { await withGame(page,origin,slug); }
+            catch(e) { throw Error(slug+' at '+width+'×'+height+': '+e.message); }
+          }
+        } finally { await page.close(); }
+      }));
+    } finally { await context.close(); }
+  }
+  return { narrow_and_landscape_regressions:repaired.length * 2 };
+}
+
+async function standaloneFullscreenScenarios(browser,origin) {
+  const target = origin + '60-math-sprint/';
+  const desk = await browser.newContext({viewport:{width:1080,height:720}});
+  try {
+    const page = await desk.newPage();
+    await page.goto(target);
+    await page.getByRole('button',{name:'Start',exact:true}).click();
+    await page.locator('#btnScreen').click();
+    await page.waitForFunction(()=>document.fullscreenElement===document.documentElement &&
+      document.querySelector('#aaa-arcade-host').dataset.screen==='native');
+    // A shortcut can still play without re-clicking the game after entering.
+    const index = await page.locator('#equation').evaluate(el=>{
+      const m = el.textContent.match(/(\d+)\s*([+−])\s*(\d+)/);
+      const v = Number(m[1]) + (m[2] === '+' ? 1 : -1) * Number(m[3]);
+      return [...document.querySelectorAll('.ans')].findIndex(button=>Number(button.dataset.val) === v) + 1;
+    });
+    await page.keyboard.press(String(index));
+    assert.equal(await page.locator('#score').innerText(),'10');
+    await page.locator('#btnScreen').click();
+    await page.waitForFunction(()=>!document.fullscreenElement && !document.querySelector('#aaa-arcade-host').dataset.screen);
+    assert.equal(await page.locator('#score').innerText(),'10');
+  } finally { await desk.close(); }
+  const phone = await browser.newContext({...mobile,viewport:{width:320,height:700}});
+  try {
+    const page = await phone.newPage();
+    await page.addInitScript(()=>{
+      Object.defineProperty(document,'fullscreenEnabled',{configurable:true,value:false});
+      Object.defineProperty(document,'webkitFullscreenEnabled',{configurable:true,value:false});
+      localStorage.setItem('aaa_min','1');
+    });
+    await page.goto(target);
+    const btn = page.getByRole('button',{name:'Focus view',exact:true});
+    assert((await btn.boundingBox()).width>=44);
+    await btn.tap();
+    const exit = page.getByRole('button',{name:'Exit focus view',exact:true});
+    await exit.waitFor();
+    assert.equal(await page.locator('#btnScreen').getAttribute('aria-pressed'),'true');
+    assert(await page.getByRole('button',{name:'Pause game',exact:true}).isVisible(),'focus must retain touch pause even with the HUD collapsed');
+    await page.getByRole('button',{name:'Start',exact:true}).tap();
+    assert.equal(await page.locator('#answers button').count(),4);
+    await page.setViewportSize({width:844,height:390});
+    await page.waitForFunction(()=>innerWidth>innerHeight);
+    assert(await exit.isVisible());
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.goBack({waitUntil:'commit'});
+    await btn.waitFor();
+    assert.equal(page.url(),target);
+    assert(await page.locator('#race-play').isVisible(),'Back must leave focus without restarting the game');
+    await btn.tap();
+    await exit.waitFor();
+    await page.keyboard.press('Escape');
+    await btn.waitFor();
+    assert(await page.locator('#race-play').isVisible());
+  } finally { await phone.close(); }
+  return {standalone_native_gameplay:true,standalone_focus_without_api_portrait_and_landscape:true,standalone_focus_back_and_escape_preserved_run:true};
+}
+
 (async()=>{
   const server=process.env.ARCADE_ORIGIN?null:await serve();
   const origin=process.env.ARCADE_ORIGIN || `http://127.0.0.1:${server.address().port}/100-games/`;
@@ -267,8 +351,8 @@ async function fullscreenScenarios(browser,origin) {
     console.log(`Daylight / Arcade+ mobile portrait: ${events.length}/${titles.length}`);
     for(const f of failures)console.error(f.slug, f.error);
     if(failures.length)process.exitCode=1;
-    const flows = {...await portalAndAudio(c,origin),...await fullscreenScenarios(browser,origin)};
-    console.log('Cold + warm mobile paths, light over dark preference, two WebAudio contexts, background + Back + warm relaunch + mode switch, native fullscreen, and Checkers fallback portrait/landscape with Back + Escape passed');
+    const flows = {...await portalAndAudio(c,origin),...await fullscreenScenarios(browser,origin),...await standaloneFullscreenScenarios(browser,origin),...await smallStageLayouts(browser,origin)};
+    console.log('Cold + warm mobile paths, light over dark preference, two WebAudio contexts, background + Back + warm relaunch + mode switch, native fullscreen, and portal/standalone fallback portrait/landscape with Back + Escape passed');
     if(process.env.ARCADE_PLAYTEST_REPORT) fs.writeFileSync(process.env.ARCADE_PLAYTEST_REPORT,JSON.stringify({
       schema:1, run_id:process.env.GITHUB_RUN_ID||null, revision:process.env.GITHUB_SHA||null, browser:browser.version(),
       device:{viewport:mobile.viewport,dpr:mobile.deviceScaleFactor,hasTouch:mobile.hasTouch,colorScheme:mobile.colorScheme},

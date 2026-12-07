@@ -23,6 +23,7 @@
   let displayMode = 'normal';
   let pageFullscreenToken = null;
   let fullscreenPending = false;
+  let playerScroll = null;
   const favoriteFilter = $('favFilterBtn');
   const dailyEligible = games.filter(game => game.dir !== '30-blackjack' && game.dir !== '86-slot-machine');
   let playing = null;
@@ -86,13 +87,14 @@
     beep(784);
   }
 
+  const extraModes = ['trial', 'plus', 'practice'];
   function routeFor(game, date, mode = 'classic') {
-    return '#play=' + game.dir + (date ? '&daily=' + date : mode === 'trial' || mode === 'plus' ? '&mode=' + mode : '');
+    return '#play=' + game.dir + (date ? '&daily=' + date : extraModes.includes(mode) ? '&mode=' + mode : '');
   }
   function gameUrl(game, date, mode, restart = false) {
     const params = new URLSearchParams();
     if (date) params.set('daily', date);
-    else if (mode === 'trial' || mode === 'plus') params.set('mode', mode);
+    else if (extraModes.includes(mode)) params.set('mode', mode);
     params.set('edition', 'daylight');
     if (restart) params.set('restart', Date.now());
     return './' + game.dir + '/index.html' + (params.size ? '?' + params : '');
@@ -238,15 +240,16 @@
   function paintPlayerMode({game,date,mode}) {
     const feature = featureFor(game);
     $('playerTitle').textContent = game.title;
-    $('playerCat').textContent = date ? `Daily challenge · ${date} UTC` : mode === 'trial' ? 'Medal Trial' : mode === 'plus' ? 'Arcade+' : '#' + String(game.id).padStart(2, '0') + ' / ' + (genre[game.cat] || 'Arcade');
+    $('playerCat').textContent = date ? `Daily challenge · ${date} UTC` : mode === 'trial' ? 'Medal Trial' : mode === 'plus' ? 'Arcade+' : mode === 'practice' ? 'Practice' : '#' + String(game.id).padStart(2, '0') + ' / ' + (genre[game.cat] || 'Arcade');
     $('classicModeBtn').setAttribute('aria-pressed', String(mode === 'classic'));
     $('plusModeBtn').setAttribute('aria-pressed', String(mode === 'plus'));
+    $('practiceModeBtn').setAttribute('aria-pressed', String(mode === 'practice'));
     $('trialModeBtn').setAttribute('aria-pressed', String(mode === 'trial'));
     $('openDirectLink').href = gameUrl(game, date, mode);
     const info = $('playerFeature');
     info.hidden = !(mode === 'plus' && (feature?.description || feature?.name));
     info.textContent = info.hidden ? '' : [feature.name, feature.description].filter(Boolean).join(' · ');
-    if (frame) frame.title = game.title + (date ? ' daily challenge' : mode === 'trial' ? ' medal trial' : mode === 'plus' ? ' Arcade+ mode' : '');
+    if (frame) frame.title = game.title + (date ? ' daily challenge' : mode === 'trial' ? ' medal trial' : mode === 'plus' ? ' Arcade+ mode' : mode === 'practice' ? ' practice' : '');
   }
 
   function deactivateFrame() {
@@ -266,6 +269,7 @@
     const next = node('iframe', 'player-frame');
     next.id = 'playerFrame';
     next.allow = 'fullscreen';
+    next.setAttribute('allowfullscreen', '');
     frame = next;
     next.onload = () => {
       if (playing !== current || frame !== next) return;
@@ -285,9 +289,12 @@
     // Validate the day and the rotated game's identity before awarding daily progress.
     if (dailyForDate(date)?.id !== game.id) date = null;
     else if (date !== new Date().toISOString().slice(0, 10)) { date = null; mode = 'trial'; }
-    mode = date ? 'daily' : ['trial','plus'].includes(mode) ? mode : 'classic';
+    mode = date ? 'daily' : extraModes.includes(mode) ? mode : 'classic';
     if (playing?.game.id === game.id && playing.date === date && playing.mode === mode && player.open) return;
-    if (!player.open) returnFocus = opener || document.activeElement;
+    if (!player.open) {
+      returnFocus = opener || document.activeElement;
+      playerScroll = { x: window.scrollX, y: window.scrollY, overflow: document.body.style.overflow };
+    }
     const current = {game, date, mode};
     playing = current;
     recents = [game.id, ...recents.filter(id => id !== game.id)].slice(0, 10);
@@ -306,7 +313,9 @@
     deactivateFrame();
     player.close();
     playerRoot.inert = false;
-    document.body.style.overflow = '';
+    const scroll = playerScroll;
+    playerScroll = null;
+    document.body.style.overflow = scroll?.overflow || '';
     playing = null;
     if (!fromRoute && location.hash.startsWith('#play=')) history.pushState(null, '', location.pathname + location.search);
     paintDaily();
@@ -317,6 +326,7 @@
     if (retained?.isConnected && retained !== document.body) retained.focus({preventScroll:true});
     else if (id) $('allGrid').querySelector(`[data-game-id="${id}"]`)?.focus({preventScroll:true});
     else $('librarySection').focus({preventScroll:true});
+    if (scroll) window.scrollTo({left:scroll.x,top:scroll.y,behavior:'instant'});
   }
   function handleHash() {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -359,6 +369,7 @@
   $('closePlayerBtn').onclick = () => closePlayer();
   $('plusModeBtn').onclick = () => { if (playing) launch(playing.game, null, null, 'plus'); };
   $('classicModeBtn').onclick = () => { if (playing) launch(playing.game, null, null, 'classic'); };
+  $('practiceModeBtn').onclick = () => { if (playing) launch(playing.game, null, null, 'practice'); };
   $('trialModeBtn').onclick = () => { if (playing) launch(playing.game, null, null, 'trial'); };
   $('prevGameBtn').onclick = () => shiftGame(-1);
   $('nextGameBtn').onclick = () => shiftGame(1);
@@ -368,13 +379,45 @@
   const stage = $('gamePresentation');
   const enterButton = $('fullscreenBtn');
   const exitButton = $('exitScreenBtn');
+  const fullscreenOwner = () => document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement;
+  const status = node('span', 'screen-status', 'Browser controls may stay visible');
+  status.id = 'screenViewStatus';
+  status.hidden = true;
+  exitButton.after(status);
+  function exitNative() {
+    if (fullscreenOwner() !== stage) return;
+    try {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+      Promise.resolve(exit?.call(document)).catch(() => {});
+    } catch {}
+  }
+  async function requestNative() {
+    if (typeof stage.requestFullscreen === 'function') {
+      if (document.fullscreenEnabled !== false) await stage.requestFullscreen();
+    } else {
+      const request = stage.webkitRequestFullscreen || stage.webkitRequestFullScreen;
+      if (document.webkitFullscreenEnabled === false || typeof request !== 'function') return;
+      const entered = new Promise(resolve => {
+        const event = 'webkitfullscreenchange';
+        const stop = () => { clearTimeout(timeout); document.removeEventListener(event, stop); resolve(); };
+        const timeout = setTimeout(stop, 400);
+        document.addEventListener(event, stop, { once: true });
+      });
+      await request.call(stage);
+      if (fullscreenOwner() !== stage) await entered;
+    }
+  }
   function setPresentation(mode) {
     displayMode = mode;
     if (mode === 'normal') delete player.dataset.presentation;
     else player.dataset.presentation = mode;
     exitButton.hidden = mode === 'normal';
+    status.hidden = mode !== 'immersive';
+    if (mode === 'immersive') exitButton.setAttribute('aria-describedby', status.id);
+    else exitButton.removeAttribute('aria-describedby');
     enterButton.setAttribute('aria-pressed', String(mode !== 'normal'));
-    if (mode !== 'normal') exitButton.focus({preventScroll:true});
+    // Keep keyboard gameplay ready after entering; Tab can still reach Exit.
+    if (mode !== 'normal') frame?.focus({preventScroll:true});
   }
   function leavePresentation(rewind) {
     const previous = displayMode;
@@ -382,7 +425,7 @@
     pageFullscreenToken = null;
     if (previous === 'normal') return;
     setPresentation('normal');
-    if (document.fullscreenElement === stage) document.exitFullscreen?.().catch(() => {});
+    exitNative();
     if (previous === 'immersive' && token && history.state?.arcadePresentation === token) {
       if (rewind) history.back();
       else {
@@ -399,14 +442,12 @@
     fullscreenPending = true;
     const currentFrame = frame;
     try {
-      if (document.fullscreenEnabled && typeof stage.requestFullscreen === 'function') {
-        try { await stage.requestFullscreen({navigationUI:'hide'}); } catch { /* CSS fullscreen fallback below */ }
-      }
+      try { await requestNative(); } catch { /* CSS focus view below */ }
       if (frame !== currentFrame || !player.open) {
-        if (document.fullscreenElement === stage) document.exitFullscreen?.().catch(() => {});
+        exitNative();
         return;
       }
-      if (document.fullscreenElement === stage) setPresentation('native');
+      if (fullscreenOwner() === stage) setPresentation('native');
       else {
         pageFullscreenToken = String(Date.now());
         history.pushState({...history.state,arcadePresentation:pageFullscreenToken},'',location.href);
@@ -423,12 +464,14 @@
   enterButton.setAttribute('aria-pressed','false');
   enterButton.onclick = enterPresentation;
   exitButton.onclick = () => leavePresentation(true);
-  document.addEventListener('fullscreenchange', () => {
-    if (displayMode === 'native' && document.fullscreenElement !== stage) {
+  function onFullscreenChange() {
+    if (displayMode === 'native' && fullscreenOwner() !== stage) {
       setPresentation('normal');
       if (player.open) enterButton.focus({preventScroll:true});
     }
-  });
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', exitOnEscape, true);
   player.addEventListener('cancel', event => {
     event.preventDefault();
@@ -454,7 +497,7 @@
       || (location.protocol !== 'file:' && event.origin !== location.origin)
       || Number(event.data?.id) !== playing.game.id) return;
     if (event.data.type === 'arcade100:mission') paintDaily();
-    if (event.data.type === 'arcade100:mode' && ['classic','plus','trial'].includes(event.data.mode)) {
+    if (event.data.type === 'arcade100:mode' && ['classic', ...extraModes].includes(event.data.mode)) {
       launch(playing.game, null, null, event.data.mode);
     }
   });

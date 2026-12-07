@@ -235,6 +235,8 @@
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2l11 6.8-11 6.8z"/></svg>',
     restart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.2V9h-4.8"/></svg>',
+    fullscreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>',
+    exitScreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></svg>',
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.6V20h11V9.6"/><path d="M10 20v-5.4h4V20"/></svg>'
   };
 
@@ -256,28 +258,37 @@
       }
       .hud {
         position: fixed; top: 8px; right: 10px; z-index: 99999;
-        display: flex; align-items: center; gap: 3px;
-        background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(242,248,255,.94));
+        display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 3px;
+        max-inline-size: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        background: var(--press-paper, linear-gradient(180deg, rgba(255,255,255,.96), rgba(242,248,255,.94)));
         backdrop-filter: blur(12px);
-        border: 1px solid #c7d7eb;
+        border: 1px solid var(--press-faint, #c7d7eb);
         padding: 4px; border-radius: 999px;
         box-shadow: 0 8px 24px #14345528, inset 0 1px 0 #fff;
         font-family: system-ui, -apple-system, sans-serif;
       }
-      .hud.min .extra { display: none; }
+      [hidden], .hud.min .extra { display: none !important; }
+      :host([data-screen="immersive"]) .hud .extra:not(#btnPause),
+      :host([data-screen="immersive"]) #btnMin,
+      :host([data-screen="immersive"]) #arcadeMissionButton { display: none; }
+      :host([data-screen="immersive"]) .hud.min #btnPause { display: inline-flex !important; }
+      #btnScreen { min-width: 28px; }
+      @media (pointer: coarse) {
+        #btnScreen, :host([data-screen="immersive"]) #btnPause { min-width: 44px; height: 44px; }
+      }
       button, a {
-        border: none; background: #e6eef9; color: #203957;
+        border: none; background: var(--press-wash, #e6eef9); color: var(--press-ink, #203957);
         height: 28px; min-width: 28px; padding: 0 7px; border-radius: 999px;
         font-size: 11px; font-weight: 800; cursor: pointer;
         display: inline-flex; align-items: center; justify-content: center; gap: 3px;
         text-decoration: none; transition: background .15s, color .15s, transform .15s;
         font-family: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
       }
-      button:hover, a:hover { background: #dceaff; color: #142a49; }
+      button:hover, a:hover { background: var(--press-wash, #dceaff); color: var(--press-emph, #142a49); }
       button:focus-visible,a:focus-visible { outline:3px solid #2563eb;outline-offset:2px }
       @media (prefers-reduced-motion: reduce) { button,a { transition:none } }
       button:active { transform: scale(0.94); }
-      button.on { background: #dce9ff; color: #163975; box-shadow: inset 0 0 0 1px #aac3ed; }
+      button.on, button[aria-pressed="true"] { background: var(--press-signal, #dce9ff); color: var(--press-ink, #163975); box-shadow: inset 0 0 0 1px var(--press-faint, #aac3ed); }
       svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       #btnSfx svg, #btnBgm svg, #btnFx svg, #btnPause svg, #btnRestart svg, #btnHome svg { fill: none; }
       #btnPause svg rect, #btnPause svg path[fill], #btnMin svg circle { fill: currentColor; stroke: none; }
@@ -309,6 +320,7 @@
     <canvas id="fxCanvas"></canvas>
     <div class="hud" id="hudBar">
       <button id="btnMin" title="Collapse HUD" aria-label="Collapse HUD">${ICON.grip}</button>
+      <button id="btnScreen" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false"${isFramed ? ' hidden' : ''}>${ICON.fullscreen}</button>
       <button class="extra" id="btnSfx" title="Sound effects" aria-label="Toggle sound effects">${ICON.soundOn}</button>
       <button class="extra" id="btnBgm" title="Arcade music" aria-label="Toggle arcade music">${ICON.music}</button>
       <button class="extra" id="btnFx" title="Particles and FX" aria-label="Toggle particles">${ICON.sparkle}</button>
@@ -495,6 +507,7 @@
   // --- 6. HUD References ---
   const hudBar = shadow.getElementById('hudBar');
   const btnMin = shadow.getElementById('btnMin');
+  const btnScreen = shadow.getElementById('btnScreen');
   const btnSfx = shadow.getElementById('btnSfx');
   const btnBgm = shadow.getElementById('btnBgm');
   const btnFx = shadow.getElementById('btnFx');
@@ -505,14 +518,104 @@
 
   if (isFramed) btnHome.style.display = 'none';
 
+  let directScreen = 'normal';
+  let screenRequestPending = false;
+  let focusViewToken = null;
+  const ownFullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement) === document.documentElement;
+  function setDirectScreen(mode) {
+    directScreen = mode;
+    if (mode === 'normal') delete host.dataset.screen;
+    else host.dataset.screen = mode;
+    const label = mode === 'native' ? 'Exit fullscreen' : mode === 'immersive' ? 'Exit focus view'
+      : directRequest() ? 'Fullscreen' : 'Focus view';
+    btnScreen.setAttribute('aria-label', label);
+    btnScreen.setAttribute('aria-pressed', String(mode !== 'normal'));
+    btnScreen.title = mode === 'immersive' ? 'Exit focus view (browser controls may stay visible)' : label;
+    btnScreen.innerHTML = mode === 'normal' ? ICON.fullscreen : ICON.exitScreen;
+    placeHudSafely();
+  }
+  function directRequest() {
+    const root = document.documentElement;
+    if (typeof root.requestFullscreen === 'function') return document.fullscreenEnabled !== false ? root.requestFullscreen : null;
+    const legacy = root.webkitRequestFullscreen || root.webkitRequestFullScreen;
+    return document.webkitFullscreenEnabled !== false && typeof legacy === 'function' ? legacy : null;
+  }
+  async function exitDirectScreen() {
+    const previous = directScreen;
+    setDirectScreen('normal');
+    if (ownFullscreen()) {
+      try {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+        await exit?.call(document);
+      } catch { if (ownFullscreen()) setDirectScreen('native'); }
+    }
+    if (previous === 'immersive' && focusViewToken && history.state?.arcadeFocusView === focusViewToken) history.back();
+  }
+  async function toggleDirectScreen() {
+    if (directScreen !== 'normal') { await exitDirectScreen(); return; }
+    if (screenRequestPending || (!ownFullscreen() && (document.fullscreenElement || document.webkitFullscreenElement))) return;
+    screenRequestPending = true;
+    try {
+      const request = directRequest();
+      if (request) {
+        try {
+          if (request === document.documentElement.requestFullscreen) await request.call(document.documentElement);
+          else {
+            const entered = new Promise(resolve => {
+              const event = 'webkitfullscreenchange';
+              const stop = () => { clearTimeout(timeout); document.removeEventListener(event, stop); resolve(); };
+              const timeout = setTimeout(stop, 400);
+              document.addEventListener(event, stop, { once:true });
+            });
+            await request.call(document.documentElement);
+            if (!ownFullscreen()) await entered;
+          }
+        } catch { /* Fall back to an in-page focus view. */ }
+      }
+      if (ownFullscreen()) setDirectScreen('native');
+      else {
+        // Back exits focus view instead of navigating away from the active run.
+        if (!focusViewToken || history.state?.arcadeFocusView !== focusViewToken) {
+          focusViewToken = 'arcade-focus-' + Date.now();
+          try { history.pushState({...history.state, arcadeFocusView:focusViewToken}, '', location.href); } catch {}
+        }
+        setDirectScreen('immersive');
+      }
+      // Do not strand keyboard gameplay on a HUD button (e.g. Space to start).
+      btnScreen.blur();
+    } finally { screenRequestPending = false; }
+  }
+  if (!isFramed) {
+    btnScreen.onclick = toggleDirectScreen;
+    const syncFullscreen = () => {
+      if (ownFullscreen()) setDirectScreen('native');
+      else if (directScreen === 'native') setDirectScreen('normal');
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    window.addEventListener('popstate', () => {
+      if (ownFullscreen()) return;
+      if (focusViewToken && history.state?.arcadeFocusView === focusViewToken) setDirectScreen('immersive');
+      else if (directScreen === 'immersive') setDirectScreen('normal');
+    });
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || directScreen !== 'immersive' || event.defaultPrevented) return;
+      if (shadow.querySelector('dialog[open]') || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void exitDirectScreen();
+    }, true);
+    setDirectScreen('normal');
+  }
+
   function placeHudSafely() {
     const W = window.innerWidth, H = window.innerHeight;
     const w = hudBar.offsetWidth || 200, h = hudBar.offsetHeight || 38;
     const candidates = [
-      { name: 'tr', css: { top: '8px', right: '10px', bottom: 'auto', left: 'auto' }, rect: { l: W - w - 16, t: 4, r: W, b: h + 16 } },
-      { name: 'br', css: { top: 'auto', right: '10px', bottom: '8px', left: 'auto' }, rect: { l: W - w - 16, t: H - h - 16, r: W, b: H } },
-      { name: 'tl', css: { top: '8px', right: 'auto', bottom: 'auto', left: '10px' }, rect: { l: 0, t: 4, r: w + 16, b: h + 16 } },
-      { name: 'bl', css: { top: 'auto', right: 'auto', bottom: '8px', left: '10px' }, rect: { l: 0, t: H - h - 16, r: w + 16, b: H } }
+      { name: 'tr', css: { top: 'max(8px, env(safe-area-inset-top))', right: 'max(10px, env(safe-area-inset-right))', bottom: 'auto', left: 'auto' }, rect: { l: W - w - 16, t: 4, r: W, b: h + 16 } },
+      { name: 'br', css: { top: 'auto', right: 'max(10px, env(safe-area-inset-right))', bottom: 'max(8px, env(safe-area-inset-bottom))', left: 'auto' }, rect: { l: W - w - 16, t: H - h - 16, r: W, b: H } },
+      { name: 'tl', css: { top: 'max(8px, env(safe-area-inset-top))', right: 'auto', bottom: 'auto', left: 'max(10px, env(safe-area-inset-left))' }, rect: { l: 0, t: 4, r: w + 16, b: h + 16 } },
+      { name: 'bl', css: { top: 'auto', right: 'auto', bottom: 'max(8px, env(safe-area-inset-bottom))', left: 'max(10px, env(safe-area-inset-left))' }, rect: { l: 0, t: H - h - 16, r: w + 16, b: H } }
     ];
     const controls = [...document.querySelectorAll('button, a, select, input')].filter(el => !el.closest('#aaa-arcade-host'));
     let chosen = candidates[0];
