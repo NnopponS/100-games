@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8">
 <!-- daylight:early -->
@@ -269,7 +269,7 @@ const SCORE_TABLE = [0, 100, 300, 500, 800];
 
 let heldType = null, holdUsed = false;
 let grid, piece, nextPiece, score, level, lines, dropInterval, dropTimer, lastTime, gameOver, bag;
-let best = 0, clearAnim = null, particles = [], popups = [], shake = 0, animT = 0;
+let best = 0, clearAnim = null, particles = [], shake = 0, animT = 0;
 
 try { best = parseInt(localStorage.getItem(('tetris_best' + (new URLSearchParams(location.search).get('mode')==='plus'?'_plus':''))), 10) || 0; } catch (e) {}
 bestEl.textContent = best;
@@ -392,7 +392,8 @@ function clearLines() {
   if (!clearedRows.length) return;
 
   const n = clearedRows.length;
-  score += SCORE_TABLE[n] * level;
+  const gained = SCORE_TABLE[n] * level;
+  score += gained;
   lines += n;
   const newLevel = Math.floor(lines / 10) + 1;
   if (newLevel > level) { level = newLevel; sfx.levelup(); }
@@ -414,13 +415,13 @@ function clearLines() {
   clearAnim = { rows: clearedRows, t: 0.28 };
   if (n === 4) {
     sfx.tetris();
-    popups.push({ text: 'TETRIS!', x: canvas.width / 2, y: canvas.height / 2 - 40, t: 0, color: '#7df9ff', size: 40 });
     shake = 7;
   } else {
     sfx.clear(n);
     shake = Math.min(5, 2 + n);
   }
-  popups.push({ text: '+' + SCORE_TABLE[n] * level, x: canvas.width / 2, y: clearedRows[0] * CELL - 10, t: 0, color: '#ffd76a', size: 20 });
+
+  window.AAA?.popup(0, 0, (n === 4 ? 'TETRIS! · ' : '') + '+' + gained);
 
   // actually remove rows (after capturing colors for particles)
   clearedRows.sort((a, b) => a - b).forEach(ry => {
@@ -580,18 +581,6 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
-  // popups
-  for (const p of popups) {
-    ctx.globalAlpha = Math.max(0, 1 - p.t / 1.1);
-    ctx.font = '900 ' + p.size + 'px "Segoe UI", Arial';
-    ctx.textAlign = 'center';
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = p.color;
-    ctx.fillText(p.text, p.x, p.y - p.t * 40);
-    ctx.shadowBlur = 0;
-  }
-  ctx.globalAlpha = 1;
 }
 
 function drawNext() {
@@ -630,7 +619,7 @@ function reset() {
   score = 0; level = 1; lines = 0;
   dropInterval = 800; dropTimer = 0; lastTime = 0;
   gameOver = false;
-  clearAnim = null; particles = []; popups = []; shake = 0;
+  clearAnim = null; particles = []; shake = 0;
   nextPiece = randomType();
   piece = spawn(randomType());
   overlay.classList.remove('show');
@@ -660,10 +649,6 @@ function loop(time) {
     const p = particles[i];
     p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.02;
     if (p.life <= 0) particles.splice(i, 1);
-  }
-  for (let i = popups.length - 1; i >= 0; i--) {
-    popups[i].t += 0.016;
-    if (popups[i].t > 1.1) popups.splice(i, 1);
   }
   shake = Math.max(0, shake - 0.5);
 

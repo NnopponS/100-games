@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8" />
 <!-- daylight:early -->
@@ -53,7 +53,7 @@ var PERFECT=5;
 var FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
 
 var state='ready';
-var tower=[],mover=null,debris=[],pops=[];
+var tower=[],mover=null,debris=[];
 var camY=0,shake=0,score=0,best=0,tNow=0;
 var stars=[];
 
@@ -135,7 +135,7 @@ function saveBest(){try{localStorage.setItem(('stackTowerBest' + (new URLSearchP
 
 function reset(){
   tower=[{x:Math.round((W-BASE_W)/2),w:BASE_W,hue:hueAt(0)}];
-  debris=[];pops=[];camY=0;shake=0;score=0;perfStreak=0;
+  debris=[];camY=0;shake=0;score=0;perfStreak=0;
   spawnMover();
 }
 
@@ -192,11 +192,11 @@ function land(){
       nw = Math.min(BASE_W,nw+14); nx = Math.max(0,Math.min(W-nw,top.x+(top.w-nw)/2));
       recovered = true;
     }
-    pops.push({x:top.x+top.w/2,y:ly+BLOCK_H+16,text:recovered?'WIDTH RECOVERED':perfStreak>1?'PERFECT x'+perfStreak:'PERFECT',t:0});
+    const placement = recovered ? 'Width recovered' : perfStreak > 1 ? perfStreak + ' perfect in a row' : 'Perfect';
     sfx.perfect(perfStreak);
     if(window.AAA){
       AAA.burst(top.x+top.w/2,wy2s(ly),'#ffe27a',10+perfStreak*2);
-      if(perfStreak>=2)AAA.popup(top.x+top.w/2,wy2s(ly)-46,'x'+perfStreak+' STREAK','#f472b6');
+      AAA.popup(0, 0, placement);
     }
   }else{
     perfStreak=0;
@@ -245,10 +245,6 @@ function update(dt){
     var d=debris[i];
     d.vy+=GRAV*dt;d.y-=d.vy*dt;d.x+=d.vx*dt;d.a-=dt*0.9;
     if(d.a<=0||wy2s(d.y)>H+80)debris.splice(i,1);
-  }
-  for(var j=pops.length-1;j>=0;j--){
-    var p=pops[j];p.t+=dt;p.y+=30*dt;
-    if(p.t>1)pops.splice(j,1);
   }
   var target=Math.max(0,topY()+GAP-H*0.52);
   camY+=(target-camY)*Math.min(1,dt*6);
@@ -310,13 +306,6 @@ function draw(){
   if(mover)drawBlock(mover.x,mover.y,mover.w,mover.hue,1);
 
   ctx.textAlign='center';
-  for(i=0;i<pops.length;i++){
-    var p=pops[i];
-    ctx.globalAlpha=1-p.t;
-    ctx.font='800 20px '+FONT;
-    ctx.fillStyle='#ffe27a';
-    ctx.fillText(p.text,p.x,wy2s(p.y));
-  }
   ctx.globalAlpha=1;
   ctx.restore();
 

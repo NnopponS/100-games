@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8">
 <!-- daylight:early -->
@@ -109,21 +109,6 @@
       #f0f6fc 45%, #f0f6fc 65%,
       #bc8cff 65%, #bc8cff 100%);
     box-shadow: 0 0 18px rgba(188, 140, 255, 0.6);
-  }
-
-  /* ---------- Floating score popups ---------- */
-  .pop {
-    position: absolute;
-    font-weight: 800;
-    font-size: 18px;
-    pointer-events: none;
-    z-index: 20;
-    animation: rise 0.7s ease-out forwards;
-    text-shadow: 0 2px 6px rgba(0,0,0,0.7);
-  }
-  @keyframes rise {
-    0%   { transform: translateY(0);    opacity: 1; }
-    100% { transform: translateY(-46px); opacity: 0; }
   }
 
   /* ---------- Click ripple / miss marker ---------- */
@@ -346,10 +331,9 @@
     tone(540 + t.points * 1.6,.1,'triangle',.1);
     if (t.points >= 100) { tone(1046,.14,'sine',.07,null,.05); tone(1568,.18,'sine',.05,null,.11); }
     if (combo > 0 && combo % 5 === 0) {
-      pop("COMBO x" + combo, t.x, t.y - t.r - 22, "#f2cc60");
       tone(880,.1,'sine',.06); tone(1174,.14,'sine',.06,null,.08);
     }
-    pop("+" + t.points, t.x, t.y - t.r, t.points >= 100 ? "#bc8cff" : "#3fb950");
+    window.AAA?.popup(0, 0, "+" + t.points + (combo >= 2 ? " · ×" + combo + " combo" : ""));
     removeTarget(t);
     updateHud();
   }
@@ -358,17 +342,6 @@
     var i = targets.indexOf(t);
     if (i !== -1) targets.splice(i, 1);
     if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
-  }
-
-  function pop(text, x, y, color) {
-    var el = document.createElement("div");
-    el.className = "pop";
-    el.textContent = text;
-    el.style.left = (x - 20) + "px";
-    el.style.top = (y - 10) + "px";
-    el.style.color = color || "#3fb950";
-    arena.appendChild(el);
-    setTimeout(function () { el.remove(); }, 700);
   }
 
   function missMark(x, y) {

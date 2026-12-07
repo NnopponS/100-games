@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8">
 <!-- daylight:early -->
@@ -79,9 +79,6 @@
   #toast { text-align:center; min-height:1.4em; margin:0; font-size:.82rem; color:var(--muted); }
   #toast[data-tone="good"] { color:var(--win) }
   #toast[data-tone="bad"] { color:var(--loss) }
-  .float-pts { position:absolute; top:2px; right:9%; pointer-events:none; font-size:.85rem; color:var(--win); animation:points .62s ease-out both; }
-  .float-pts.neg { color:var(--loss) }
-  @keyframes points { from { opacity:1 } to { opacity:0; translate:0 -12px } }
   @media (max-width:620px) {
     #overlay { grid-template-columns:1fr }
     .brief { grid-row:2 }
@@ -102,8 +99,7 @@
     .ans { min-height:44px }
   }
   @media (prefers-reduced-motion:reduce) {
-    .motion-streak, .float-pts { animation:none }
-    .float-pts { display:none }
+    .motion-streak { animation:none }
   }
 </style>
 
@@ -209,7 +205,6 @@
     resultTarget.textContent = 'Two-Step';
     ovBody.innerHTML = 'Use order of operations to build a streak. A wrong answer costs <strong>2 seconds.</strong>';
   }
-  var scoreHud = document.querySelector('.hud-item');
 
   var score, streak, bestStreak, correct, answered;
   var endTime, timerId, questionId, lock, current, level, running = false, pauseSeenAt = null;
@@ -345,14 +340,6 @@
     toastEl.dataset.tone = tone || '';
   }
 
-  function floatPts(text, neg) {
-    var el = document.createElement('span');
-    el.className = 'float-pts' + (neg ? ' neg' : '');
-    el.textContent = text;
-    scoreHud.appendChild(el);
-    setTimeout(function () { el.remove(); }, 750);
-  }
-
   function flash(good) {
     stageEl.classList.remove('flash-good', 'flash-bad');
     void stageEl.offsetWidth;
@@ -392,7 +379,6 @@
       if (streak > bestStreak) bestStreak = streak;
       correct++;
       flash(true);
-      floatPts('+' + pts, false);
       showToast('Correct · +' + pts + ' points' + (streak % 5 === 0 ? ' · ' + streak + ' in a row!' : ''), 'good');
       if (window.AAA) { AAA.sfx.coin(); if (streak > 0 && streak % 5 === 0) { AAA.sfx.power(); AAA.flash(0.1); } }
     } else {
@@ -400,7 +386,6 @@
       streak = 0;
       if (!drill) endTime = Math.max(Date.now(), endTime - PENALTY);
       flash(false);
-      if (!drill) floatPts('-2s', true);
       showToast('Last answer: ' + current.ans + (drill ? '' : ' · −2 seconds'), 'bad');
       if (window.AAA) AAA.sfx.error();
     }

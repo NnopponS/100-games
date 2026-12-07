@@ -111,7 +111,7 @@
   let best = Number(localStorage.getItem('ghost_best') || 0);
   bestEl.textContent = best;
 
-  let state = 'idle', light = { x: W/2, y: H/2 }, beam = { x: W/2, y: H/2, ang: -Math.PI/2 }, ghosts = [], pops = [], wisps = [], score = 0, timeLeft = 45;
+  let state = 'idle', light = { x: W/2, y: H/2 }, beam = { x: W/2, y: H/2, ang: -Math.PI/2 }, ghosts = [], wisps = [], score = 0, timeLeft = 45;
   let combo = 0, comboT = 0, flashReady = true, flashWindow = 0;
   for (let i = 0; i < 8; i++) wisps.push({ x: Math.random()*W, y: Math.random()*H, s: 30 + Math.random()*50, ph: Math.random()*6 });
 
@@ -132,7 +132,7 @@
   }
 
   function reset() {
-    ghosts = []; pops = []; score = 0; timeLeft = 45; combo = 0; comboT = 0; flashReady = true; flashWindow = 0; showFlash();
+    ghosts = []; score = 0; timeLeft = 45; combo = 0; comboT = 0; flashReady = true; flashWindow = 0; showFlash();
     for (let i = 0; i < 6; i++) spawnGhost();
     scoreEl.textContent = '0'; timeEl.textContent = '45s'; comboEl.textContent = 'x1';
     state = 'play';
@@ -183,10 +183,6 @@
       let dd = Math.abs(ga - beam.ang);
       while (dd > Math.PI) dd = Math.abs(dd - Math.PI * 2);
       g.lit = flashWindow > 0 || d < 95 || (d < 210 && dd < .5);
-    }
-    for (let i = pops.length - 1; i >= 0; i--) {
-      pops[i].t -= dt;
-      if (pops[i].t <= 0) pops.splice(i, 1);
     }
     // difficulty: faster ghosts in last 15s
     if (timeLeft < 15 && Math.random() < dt * .5 && ghosts.length < 9) spawnGhost();
@@ -298,18 +294,6 @@
       ctx.restore();
     }
 
-    // capture popups
-    for (const p of pops) {
-      ctx.globalAlpha = Math.min(1, p.t * 2);
-      ctx.fillStyle = p.gold ? '#fde047' : '#7dd3fc';
-      ctx.font = '900 19px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 6;
-      ctx.fillText('+' + p.pts, p.x, p.y - (0.7 - p.t) * 34);
-      ctx.shadowBlur = 0;
-    }
-    ctx.globalAlpha = 1;
-
     // flashlight reticle
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(light.x, light.y, 13, 0, Math.PI*2); ctx.stroke();
@@ -342,7 +326,6 @@
         const pts = g.pts * Math.max(1, combo);
         score += pts;
         scoreEl.textContent = score;
-        pops.push({ x: g.x, y: g.y, pts, t: .7, gold: g.kind === 'gold' });
         tone(600 + Math.min(6, combo) * 80, .12, 'triangle', .07, 900);
         ghosts.splice(i, 1);
         spawnGhost();

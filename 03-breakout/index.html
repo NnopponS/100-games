@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8">
 <!-- daylight:early -->
@@ -201,7 +201,7 @@
   var keys = {};
   var particles = [];
   var trail = [];
-  var combo = 0, comboFlash = 0;
+  var combo = 0;
   var shake = 0, animT = 0;
   var stars = [];
   var mode = 'classic', broken = 0, wideUntil = 0, shield = false, drops = [], dropIndex = 0;
@@ -346,7 +346,7 @@
     paddle = { x: W / 2 - PADDLE_W / 2, w: PADDLE_W, h: PADDLE_H, squash: 0 };
     if (!keepScore) { score = 0; lives = 3; level = 1; broken = 0; dropIndex = 0; }
     particles = []; drops = []; wideUntil = 0; shield = false;
-    combo = 0; comboFlash = 0;
+    combo = 0;
     buildBricks();
     updatePower();
     resetBall();
@@ -395,7 +395,6 @@
   function update() {
     animT += 0.016;
     shake = Math.max(0, shake - 0.6);
-    comboFlash = Math.max(0, comboFlash - 0.02);
     if (paddle.squash > 0) paddle.squash -= 0.08;
 
     if (keys['ArrowLeft'])  paddle.x -= PADDLE_SPEED;
@@ -468,9 +467,9 @@
         if (!b.hp) {
           b.alive = false;
           combo++;
-          comboFlash = 1;
           var bonus = Math.floor(b.points * (1 + Math.min(combo - 1, 8) * 0.25));
           score += bonus;
+          window.AAA?.popup(0, 0, '+' + bonus + ' points');
           spawnParticles(b);
           shake = Math.min(5, 1.5 + combo * 0.4);
           sfx.brick(b.row, combo);
@@ -662,15 +661,10 @@
 
     // combo readout
     if (combo >= 2 && state === 'play') {
-      ctx.globalAlpha = Math.min(1, comboFlash * 2 + 0.4);
       ctx.font = '800 18px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f2cc60';
-      ctx.shadowColor = 'rgba(242,204,96,.8)';
-      ctx.shadowBlur = 10;
       ctx.fillText('COMBO ×' + combo, W / 2, BRICK_TOP - 22);
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 1;
     }
 
     if (state === 'serve') {

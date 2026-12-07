@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8">
 <!-- daylight:early -->
@@ -105,7 +105,7 @@ function pickFish(d){
 }
 
 // ---------- state ----------
-let G,ambient=[],rings=[],popups=[],clouds=[];
+let G,ambient=[],rings=[],clouds=[];
 let best=0;try{best=+localStorage.ff_best||0}catch(e){}
 function newGame(){
   G={state:'ready',score:0,catches:0,time:75,t:0,
@@ -115,7 +115,7 @@ function newGame(){
      waitDur:0,biteAt:0,fakeAt:0,fakeUntil:0,graceUntil:0,
      biteT:0,biteT0:0,biter:null,
      res:null,resT0:0,endPending:false,msg:''};
-  rings.length=0;popups.length=0;
+  rings.length=0;
 }
 for(let i=0;i<6;i++)ambient.push({x:rand(80,W-40),y:rand(WY+55,H-32),v:rand(16,44)*(Math.random()<.5?-1:1),r:rand(11,24),ph:rand(0,6)});
 for(let i=0;i<4;i++)clouds.push({x:rand(0,W),y:rand(30,140),s:rand(.6,1.4),v:rand(4,10)});
@@ -158,8 +158,6 @@ function hook(){
   sndCatch();
   if(perfect)stinger(true);
   rings.push({x:G.bob.x,r:8,v:115,a:.7});
-  popups.push({x:G.bob.x,y:G.bob.y-48,txt:'+'+f.pts+' pts',t:0,c:perfect?'#ffd34d':'#ffffff'});
-  if(perfect)popups.push({x:G.bob.x,y:G.bob.y-74,txt:'PERFECT ×1.5 ('+el.toFixed(2)+'s)',t:0,c:'#ffd34d'});
   G.msg=(perfect?'PERFECT! ':'')+f.name+(f.junk?'':' — '+f.kg+' kg')+' · +'+f.pts+' pts';
 }
 function resolveCast(kind){
@@ -188,7 +186,7 @@ function update(dt){
   for(const f of ambient){f.x+=f.v*dt;if(f.x<-60)f.x=W+60;if(f.x>W+60)f.x=-60}
   for(const c of clouds){c.x+=c.v*dt;if(c.x>W+90)c.x=-90}
   for(let i=rings.length-1;i>=0;i--){const r=rings[i];r.r+=r.v*dt;r.a-=dt*1.5;if(r.a<=0)rings.splice(i,1)}
-  for(let i=popups.length-1;i>=0;i--){const p=popups[i];p.y-=26*dt;p.t+=dt;if(p.t>1.1)popups.splice(i,1)}
+
   if(G.state==='over')return;
   G.time-=dt;
   if(G.time<=5&&Math.ceil(G.time)!==Math.ceil(G.time+dt)&&G.time>0)tone(920,.05,'square',.05);
@@ -368,12 +366,6 @@ function draw(){
     drawCatchShape(fx,fy2,(G.res.fish.junk?20:16+G.res.fish.kg*2.4)*(1-p*.3),G.res.fish,Math.sin(p*14)*0.4);
     if(Math.random()<.3)rings.push({x:fx,r:3,v:30,a:.3});
   }
-  // popups
-  for(const p of popups){ctx.globalAlpha=clamp(1-p.t/1.1,0,1);
-    ctx.font='800 20px "Segoe UI"';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle=p.c;ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=4;
-    ctx.strokeText(p.txt,p.x,p.y);ctx.fillText(p.txt,p.x,p.y)}
-  ctx.globalAlpha=1;
   // power meter
   if(G.state==='charging'){
     const mx=20,my=H-44,mw=260,mh=18;

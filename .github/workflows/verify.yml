@@ -51,6 +51,7 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - run: node tests/browser-smoke.cjs
       - run: node tests/practice-browser.cjs
+      - run: node tests/score-feedback-browser.cjs
       - run: node tests/stage-press-browser.cjs
       - name: Verify Daylight stage, phone flow and audio teardown
         run: ARCADE_PLAYTEST_REPORT="$RUNNER_TEMP/arcade-playtest-evidence.json" ARCADE_PLAYTEST_SHOTS="$RUNNER_TEMP/arcade-playtest-shots" node tests/daylight-browser.cjs

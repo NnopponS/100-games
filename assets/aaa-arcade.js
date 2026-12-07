@@ -8,10 +8,12 @@
   const isFramed = (() => { try { return window.self !== window.top; } catch { return true; } })();
   const isTypingGame = /\/(22-hangman|23-wordle-clone|27-typing-racer|61-word-scramble|77-farm-clicker)\b/i.test(location.pathname);
 
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const readFx = value => value === '1' || (value !== '0' && !motion.matches);
   const pref = {
     sfx: localStorage.getItem('aaa_sfx') !== '0',
     bgm: localStorage.getItem('aaa_bgm') === '1',
-    fx:  localStorage.getItem('aaa_fx') === '1' || (localStorage.getItem('aaa_fx') !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    fx: readFx(localStorage.getItem('aaa_fx')),
     min: localStorage.getItem('aaa_min') === '1'
   };
 
@@ -268,13 +270,22 @@
         font-family: system-ui, -apple-system, sans-serif;
       }
       [hidden], .hud.min .extra { display: none !important; }
-      :host([data-screen="immersive"]) .hud .extra:not(#btnPause),
+      :host([data-screen="immersive"]) .hud .extra:not(#btnPause):not(#btnFx),
       :host([data-screen="immersive"]) #btnMin,
       :host([data-screen="immersive"]) #arcadeMissionButton { display: none; }
-      :host([data-screen="immersive"]) .hud.min #btnPause { display: inline-flex !important; }
+      :host([data-screen="immersive"]) .hud.min :is(#btnPause,#btnFx) { display: inline-flex !important; }
       #btnScreen { min-width: 28px; }
+      #btnFx { text-transform: uppercase; letter-spacing: .03em; }
+      #scoreFeedback {
+        position: fixed; z-index: 99989; max-width: min(220px,calc(100% - 24px));
+        box-sizing: border-box; padding: 6px 10px; pointer-events: none; overflow-wrap: anywhere;
+        background: #202538; color: #fff9e8; border: 1px solid #4f5261;
+        border-left: 3px solid #ffcc63; border-radius: 6px;
+        font: 800 14px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+        box-shadow: 0 2px 8px #0003;
+      }
       @media (pointer: coarse) {
-        #btnScreen, :host([data-screen="immersive"]) #btnPause { min-width: 44px; height: 44px; }
+        #btnScreen, :host([data-screen="immersive"]) :is(#btnPause,#btnFx) { min-width: 44px; height: 44px; }
       }
       button, a {
         border: none; background: var(--press-wash, #e6eef9); color: var(--press-ink, #203957);
@@ -317,13 +328,14 @@
       .pbtn svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
       .sbtn { height: 40px; justify-content: center; font-size: 0.88rem; background: #e6eef9; }
     </style>
-    <canvas id="fxCanvas"></canvas>
+    <canvas id="fxCanvas" aria-hidden="true"></canvas>
+    <div id="scoreFeedback" aria-hidden="true" hidden></div>
     <div class="hud" id="hudBar">
       <button id="btnMin" title="Collapse HUD" aria-label="Collapse HUD">${ICON.grip}</button>
       <button id="btnScreen" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false"${isFramed ? ' hidden' : ''}>${ICON.fullscreen}</button>
       <button class="extra" id="btnSfx" title="Sound effects" aria-label="Toggle sound effects">${ICON.soundOn}</button>
       <button class="extra" id="btnBgm" title="Arcade music" aria-label="Toggle arcade music">${ICON.music}</button>
-      <button class="extra" id="btnFx" title="Particles and FX" aria-label="Toggle particles">${ICON.sparkle}</button>
+      <button class="extra" id="btnFx" title="Score popups and visual effects" aria-label="Score popups and visual effects" aria-pressed="false">FX</button>
       <button class="extra" id="btnPause" title="Pause (${pauseHint})" aria-label="Pause game">${ICON.pause}</button>
       <button class="extra" id="btnRestart" title="Restart" aria-label="Restart game">${ICON.restart}</button>
       <a class="extra" id="btnHome" href="../index.html" title="Back to the arcade" aria-label="Back to the arcade">${ICON.home}</a>
@@ -341,7 +353,14 @@
   const fxCanvas = shadow.getElementById('fxCanvas');
   const fxCtx = fxCanvas.getContext('2d');
   const particles = [];
-  const popups = [];
+  const feedback = shadow.getElementById('scoreFeedback');
+  const FEEDBACK_MS = 2200;
+  const SCORE_BATCH_MS = 190;
+  let feedbackTimer = 0, batchTimer = 0;
+  let primaryScore = null;
+  let cumulativeDelta = 0, feedbackCombo = 0, feedbackLastEvent = -Infinity;
+  let feedbackSlot = null;
+  let feedbackNativeUntil = 0;
   const rings = [];
   let flashAlpha = 0;
   let fxRunning = false;
@@ -350,10 +369,16 @@
     fxCanvas.width = window.innerWidth;
     fxCanvas.height = window.innerHeight;
   }
-  window.addEventListener('resize', () => { resizeFx(); placeHudSafely(); });
+  window.addEventListener('resize', () => {
+    resizeFx();
+    placeHudSafely();
+    if (!feedback.hidden) placeFeedback(true);
+  });
 
   function burst(x, y, color = '#38bdf8', count = 10) {
-    if (!pref.fx) return;
+    if (!pref.fx || motion.matches) return;
+    count = Math.max(0, Math.min(count, 30, 90 - particles.length));
+    if (!count) return;
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const spd = 60 + Math.random() * 150;
@@ -366,19 +391,98 @@
   }
 
   function shockwave(x, y, color = '#a78bfa', maxR = 90) {
-    if (!pref.fx) return;
+    if (!pref.fx || motion.matches || rings.length >= 4) return;
     rings.push({ x, y, r: 8, maxR, life: 0.5, maxLife: 0.5, color });
     startFxLoop();
   }
 
-  function popup(x, y, text, color = '#fde047') {
-    if (!pref.fx) return;
-    popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
-    startFxLoop();
+  function placeFeedback(reposition = false) {
+    if (feedbackSlot && !reposition) return;
+    const width = Math.min(220, innerWidth - 24);
+    const height = Math.max(40, feedback.offsetHeight);
+    const margin = 12;
+    const safeArea = getComputedStyle(hudBar);
+    const edge = (value, fallback) => parseFloat(value) || fallback;
+    const top = Math.max(margin, edge(safeArea.top, margin));
+    const right = Math.max(margin, edge(safeArea.right, margin));
+    const bottom = Math.max(margin, edge(safeArea.bottom, margin));
+    const left = Math.max(margin, edge(safeArea.left, margin));
+    const targets = [hudBar, primaryScore?.closest('.hud, #hud, .topbar, .stat') || primaryScore,
+      ...document.querySelectorAll('canvas, button, input, select')].filter(Boolean);
+    const bounds = targets.map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+    const spots = [
+      [innerWidth - right - width, top], [left, top], [innerWidth - right - width, innerHeight - bottom - height],
+      [left, innerHeight - bottom - height], [innerWidth - right - width, top + 54], [left, top + 54]
+    ];
+    const penalty = ([x,y]) => bounds.reduce((total, rect) => {
+      const overlap = Math.max(0, Math.min(x + width, rect.right) - Math.max(x, rect.left))
+        * Math.max(0, Math.min(y + height, rect.bottom) - Math.max(y, rect.top));
+      return total + overlap * (rect.width * rect.height > innerWidth * innerHeight * .2 ? 1 : 6);
+    }, 0);
+    const chosen = spots.reduce((best, candidate) => penalty(candidate) < penalty(best) ? candidate : best);
+    feedbackSlot = chosen;
+    const [x,y] = chosen;
+    feedback.style.inset = 'auto';
+    feedback.style.top = Math.max(margin, Math.min(y, innerHeight - height - margin)) + 'px';
+    // Pin to the nearest viewport edge so short messages do not float mid-board.
+    if (x > (innerWidth - width) / 2) feedback.style.right = right + 'px';
+    else feedback.style.left = left + 'px';
+  }
+
+  function hideFeedback() {
+    feedback.hidden = true;
+    feedback.textContent = '';
+    feedbackSlot = null;
+    feedbackNativeUntil = 0;
+    clearTimeout(feedbackTimer);
+  }
+
+  function showFeedback(text) {
+    if (!pref.fx || !text) return;
+    feedback.textContent = text;
+    feedback.hidden = false;
+    placeFeedback();
+    clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(hideFeedback, FEEDBACK_MS);
+  }
+
+  // Existing game hooks retain their signature; feedback now shares one stable reading lane.
+  function popup(_x, _y, text, _color) {
+    if (!pref.fx || typeof text !== 'string' || !text.trim()) return;
+    feedbackNativeUntil = performance.now() + FEEDBACK_MS;
+    showFeedback(text.trim());
+  }
+
+  function updateScoreFeedback(delta, comboCount, now) {
+    if (!pref.fx || document.documentElement.dataset.arcadeScoreFeedback === 'native') return;
+    cumulativeDelta = now - feedbackLastEvent < FEEDBACK_MS ? cumulativeDelta + delta : delta;
+    feedbackLastEvent = now;
+    feedbackCombo = comboCount;
+    if (batchTimer) return;
+    batchTimer = setTimeout(() => {
+      batchTimer = 0;
+      if (feedbackNativeUntil > performance.now()) return;
+      const plusPoints = '+' + Math.round(cumulativeDelta * 100) / 100;
+      const hasNativeCombo = !!document.querySelector('#combo, #streak, #comboVal');
+      const comboText = feedbackCombo >= 3 && !hasNativeCombo ? ' · ' + feedbackCombo + '-hit combo' : '';
+      showFeedback(plusPoints + comboText);
+    }, SCORE_BATCH_MS);
+  }
+
+  function resetVisualFeedback() {
+    clearTimeout(batchTimer);
+    batchTimer = 0;
+    cumulativeDelta = 0;
+    feedbackCombo = 0;
+    feedbackLastEvent = -Infinity;
+    particles.length = rings.length = 0;
+    flashAlpha = 0;
+    hideFeedback();
+    fxCtx?.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
   }
 
   function flashEdge(strength = 0.22) {
-    if (!pref.fx || paused) return;
+    if (!pref.fx || paused || motion.matches) return;
     flashAlpha = Math.max(flashAlpha, strength);
     startFxLoop();
   }
@@ -428,23 +532,9 @@
         fxCtx.fillStyle = p.color;
         fxCtx.beginPath(); fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2); fxCtx.fill();
       }
-      for (let i = popups.length - 1; i >= 0; i--) {
-        const u = popups[i];
-        u.y -= 38 * dt;
-        u.life -= dt;
-        if (u.life <= 0) { popups.splice(i, 1); continue; }
-        fxCtx.globalAlpha = Math.max(0, u.life / u.maxLife);
-        fxCtx.font = '900 19px system-ui, sans-serif';
-        fxCtx.textAlign = 'center';
-        fxCtx.fillStyle = u.color;
-        fxCtx.shadowColor = 'rgba(0,0,0,0.85)';
-        fxCtx.shadowBlur = 7;
-        fxCtx.fillText(u.text, u.x, u.y);
-        fxCtx.shadowBlur = 0;
-      }
       fxCtx.globalAlpha = 1;
     }
-    if (particles.length > 0 || popups.length > 0 || rings.length > 0 || flashAlpha > 0.01) origRAF(stepFx);
+    if (particles.length > 0 || rings.length > 0 || flashAlpha > 0.01) origRAF(stepFx);
     else fxRunning = false;
   }
 
@@ -453,52 +543,55 @@
   let lastScoreTime = 0;
   let lastKeySfx = 0;
   let lastOverSfx = 0;
-  const trackedScores = new WeakMap();
+  let lastScoreSfx = -Infinity;
 
   function attachScoreWatchers() {
-    const candidates = document.querySelectorAll('[id*="score" i], [id*="pts" i], [id*="height" i], [id*="bag" i], [id*="caught" i], [id*="cash" i], [id*="gold" i], [id*="combo" i], .score');
-    candidates.forEach(el => {
-      if (el.closest('#aaa-arcade-host')) return;
-      const num = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
-      if (!Number.isNaN(num)) trackedScores.set(el, num);
-    });
+    // A combo, level, high score or opponent score is not another gain.
+    primaryScore = ['score','scoreVal','youScore','playerScore','pScore','pPts','aaa-score','cash']
+      .map(id => document.getElementById(id)).find(Boolean) || null;
+    function readScore() {
+      const token = primaryScore?.textContent.trim().replace(/,/g, '').match(/^[+−-]?\d+(?:\.\d+)?$/)?.[0];
+      return token ? Number(token.replace('−', '-')) : NaN;
+    }
+    let previous = readScore();
 
     const obs = new MutationObserver(muts => {
       const now = performance.now();
+      if (primaryScore && muts.some(m => primaryScore.contains(m.target))) {
+        const current = readScore();
+        if (Number.isFinite(current) && Number.isFinite(previous) && current > previous) {
+          const delta = current - previous;
+          combo = (now - lastScoreTime < FEEDBACK_MS) ? combo + 1 : 1;
+          lastScoreTime = now;
+          if (now - lastScoreSfx > 110) { sfx.score(combo); lastScoreSfx = now; }
+          bgmIntensity = Math.min(2, combo >= 4 ? 2 : combo >= 2 ? 1 : bgmIntensity);
+          updateScoreFeedback(delta, combo, now);
+        } else if (Number.isFinite(current) && Number.isFinite(previous) && current < previous) {
+          combo = 0;
+          lastScoreTime = -Infinity;
+          cumulativeDelta = 0;
+          feedbackCombo = 0;
+          feedbackLastEvent = -Infinity;
+          clearTimeout(batchTimer);
+          batchTimer = 0;
+          if (feedbackNativeUntil <= now) hideFeedback();
+        }
+        if (Number.isFinite(current)) previous = current;
+      }
+      if (now - lastOverSfx < 2500) return;
       for (const m of muts) {
         const t = m.target.nodeType === 3 ? m.target.parentElement : m.target;
-        if (!t || t.closest?.('#aaa-arcade-host')) continue;
-        if (trackedScores.has(t)) {
-          const prev = trackedScores.get(t);
-          const cur = parseFloat((t.textContent || '').replace(/[^0-9.-]/g, ''));
-          if (!Number.isNaN(cur) && cur > prev) {
-            const delta = Math.round((cur - prev) * 10) / 10;
-            trackedScores.set(t, cur);
-            combo = (now - lastScoreTime < 2200) ? combo + 1 : 1;
-            lastScoreTime = now;
-            sfx.score(combo);
-            bgmIntensity = Math.min(2, combo >= 4 ? 2 : combo >= 2 ? 1 : bgmIntensity);
-            const rect = t.getBoundingClientRect();
-            const px = window.innerWidth * 0.5 + (Math.random() - 0.5) * 80;
-            const py = Math.max(70, rect.bottom + 28);
-            const label = combo >= 3 ? `+${delta}  x${combo} COMBO` : `+${delta}`;
-            popup(px, py, label, combo >= 3 ? '#f472b6' : '#fde047');
-            burst(px, py, '#fde047', 12);
-            if (combo >= 3) shockwave(px, py, '#f472b6', 70);
-            if (delta >= 25 || combo >= 4) flashEdge(0.18);
-          } else if (!Number.isNaN(cur)) {
-            trackedScores.set(t, cur);
-          }
-        }
-        const txt = (t.textContent || '').toUpperCase();
-        if (now - lastOverSfx > 2500 && (txt.includes('GAME OVER') || txt.includes('VICTORY') || txt.includes('YOU WIN') || txt.includes('COMPLETE!'))) {
-          const st = getComputedStyle(t);
-          if (st.display !== 'none' && st.visibility !== 'hidden') {
-            lastOverSfx = now;
-            if (txt.includes('WIN') || txt.includes('VICTORY') || txt.includes('COMPLETE')) sfx.win();
-            else { sfx.over(); flashEdge(0.28); }
-          }
-        }
+        if (!t || t.childElementCount > 3) continue;
+        const copy = t.textContent || '';
+        if (copy.length > 170) continue;
+        const txt = copy.toUpperCase();
+        if (!/GAME OVER|VICTORY|YOU WIN|COMPLETE!/.test(txt)) continue;
+        const st = getComputedStyle(t);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        lastOverSfx = now;
+        if (/WIN|VICTORY|COMPLETE/.test(txt)) sfx.win();
+        else { sfx.over(); flashEdge(0.28); }
+        break;
       }
     });
     obs.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -635,7 +728,8 @@
     btnSfx.classList.toggle('on', pref.sfx);
     btnSfx.innerHTML = pref.sfx ? ICON.soundOn : ICON.soundOff;
     btnBgm.classList.toggle('on', pref.bgm);
-    btnFx.classList.toggle('on', pref.fx);
+    btnFx.setAttribute('aria-pressed', String(pref.fx));
+    btnFx.title = pref.fx ? 'Hide score popups and visual effects' : 'Show score popups and visual effects';
     btnPause.classList.toggle('on', paused);
     btnPause.innerHTML = paused ? ICON.play : ICON.pause;
     pauseCurtain.classList.toggle('open', paused && !quietPause);
@@ -653,10 +747,28 @@
     pref.bgm = !pref.bgm; localStorage.setItem('aaa_bgm', pref.bgm ? '1' : '0');
     ensureAudio(); updateBgm(); renderHud();
   };
-  btnFx.onclick = () => {
-    pref.fx = !pref.fx; localStorage.setItem('aaa_fx', pref.fx ? '1' : '0');
+  function setVisualEffects(enabled) {
+    pref.fx = enabled;
+    if (!pref.fx) resetVisualFeedback();
     renderHud();
+  }
+  btnFx.onclick = event => {
+    setVisualEffects(!pref.fx);
+    try { localStorage.setItem('aaa_fx', pref.fx ? '1' : '0'); } catch {}
+    if (event.detail) btnFx.blur();
   };
+  for (const type of ['keydown', 'keyup']) {
+    btnFx.addEventListener(type, event => {
+      if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();
+    });
+  }
+  window.addEventListener('storage', event => {
+    if (event.key === 'aaa_fx') setVisualEffects(readFx(event.newValue));
+  });
+  motion.addEventListener?.('change', () => {
+    resetVisualFeedback();
+    setVisualEffects(readFx(localStorage.getItem('aaa_fx')));
+  });
   btnPause.onclick = () => setPaused(!paused);
   shadow.getElementById('resumeBtn').onclick = () => setPaused(false);
   btnRestart.onclick = () => location.reload();

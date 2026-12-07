@@ -269,7 +269,6 @@
     viewH: 0,
     dpr: 1,
     particles: [],
-    pops: [],
     shake: 0,
     flash: 0,
     flashColor: '255,70,90',
@@ -473,7 +472,6 @@
     state.tickDur = Math.max(62, 120 - (level - 1) * 7);
     state.acc = 0;
     state.particles.length = 0;
-    state.pops.length = 0;
     state.shake = 0;
     state.flash = 0;
 
@@ -646,7 +644,6 @@
       const gain = 10 * state.level + 5;
       state.score += gain;
       burst(nx, ny, '#ffc94d', 18);
-      pop(nx, ny, '+' + gain, '#ffd97a');
       if (state.snake.length < 16) state.grow += 2;
       updateHUD();
       if (!state.orbs.length) return levelClear();
@@ -690,16 +687,6 @@
     }
   }
 
-  function pop(tx, ty, text, color) {
-    state.pops.push({
-      x: state.offX + (tx + 0.5) * state.tile,
-      y: state.offY + (ty + 0.2) * state.tile,
-      text,
-      color,
-      life: 1,
-    });
-  }
-
   function update(dt) {
     const ds = dt / 1000;
     state.t += ds;
@@ -718,12 +705,7 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
 
-    for (let i = state.pops.length - 1; i >= 0; i--) {
-      const p = state.pops[i];
-      p.y -= 28 * ds;
-      p.life -= ds / 0.9;
-      if (p.life <= 0) state.pops.splice(i, 1);
-    }
+
   }
 
   /* ---------------- layout & static render ---------------- */
@@ -933,19 +915,6 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-
-    // score pops
-    if (state.pops.length) {
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '700 ' + Math.max(11, tile * 0.42) + 'px ui-monospace, monospace';
-      for (const p of state.pops) {
-        ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5));
-        ctx.fillStyle = p.color;
-        ctx.fillText(p.text, p.x, p.y);
-      }
-      ctx.globalAlpha = 1;
-    }
 
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
     if (state.flash > 0) {

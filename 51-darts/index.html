@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-arcade-score-feedback="native">
 <head>
 <meta charset="UTF-8">
 <!-- daylight:early -->
@@ -174,7 +174,7 @@
     if(s%2===0)mtone(BASS[(bgmI>>1)%4]*.5,.26,'triangle',.04,null,t);
     if(s%4===0)mtone(ARP[(bgmI>>2)%4],.16,'sine',.018,null,t);
     bgmNext+=BSTEP;bgmI++}},80);
-  let shakeT=0,puffs=[],popups=[],bestDarts=0;
+  let shakeT=0,puffs=[],bestDarts=0;
   try{bestDarts=+localStorage.getItem('darts_best')||0}catch(e){}
 
   const scoreEl = document.getElementById('remaining');
@@ -362,11 +362,11 @@
       nz(.07,.16,2400,2); tone(180+res.pts*4,.07,'triangle',.09);
       if (res.pts >= 40) { shakeT = 10; nz(.12,.12,700,1,'lowpass'); }
       if (res.pts === 50) { tone(880,.16,'sine',.08,null,.05); tone(1174,.2,'sine',.07,null,.13); if (window.AAA) AAA.flash(0.16); }
-      popups.push({x:f.tx,y:f.ty-14,txt:res.label==='BULL 50'?'BULLSEYE!':res.label,t:0});
+      window.AAA?.popup(0, 0, res.label === 'BULL 50' ? 'Bullseye · 50' : res.label);
       for(let i=0;i<7;i++)puffs.push({x:f.tx,y:f.ty,vx:(Math.random()-.5)*120,vy:(Math.random()-.5)*120,t:0});
     } else {
       nz(.15,.1,300,.8,'lowpass'); tone(120,.15,'triangle',.05);
-      popups.push({x:f.tx,y:f.ty-14,txt:'MISS',t:0});
+      window.AAA?.popup(0, 0, 'Miss');
     }
 
     if (bust) {
@@ -427,22 +427,12 @@
     if (shakeT > 0) { shakeT--; ctx.translate((Math.random()-.5)*shakeT*.8,(Math.random()-.5)*shakeT*.8); }
     drawBoard();
     marks.forEach(drawMark);
-    // cork puffs + score popups
+    // cork puffs
     for (let i = puffs.length - 1; i >= 0; i--) {
       const p = puffs[i]; p.x += p.vx/60; p.y += p.vy/60; p.vy += 60/60; p.t++;
       if (p.t > 30) { puffs.splice(i,1); continue; }
       ctx.globalAlpha = 1 - p.t/30; ctx.fillStyle = '#c9b89a';
       ctx.beginPath(); ctx.arc(p.x,p.y,2,0,7); ctx.fill(); ctx.globalAlpha=1;
-    }
-    for (let i = popups.length - 1; i >= 0; i--) {
-      const p = popups[i]; p.t++;
-      if (p.t > 55) { popups.splice(i,1); continue; }
-      ctx.globalAlpha = Math.max(0,1-p.t/55);
-      ctx.font='bold 19px "Segoe UI"'; ctx.textAlign='center';
-      ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=4;
-      ctx.strokeText(p.txt,p.x,p.y-p.t*.7);
-      ctx.fillStyle='#ffd75e';ctx.fillText(p.txt,p.x,p.y-p.t*.7);
-      ctx.globalAlpha=1;
     }
     if (flying) {
       flying.t++;

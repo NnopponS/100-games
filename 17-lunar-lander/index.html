@@ -415,8 +415,7 @@ const arcadePlus = (new URLSearchParams(location.search).get('mode') === 'plus')
     saveBest();
     sfx.land();
     if (window.AAA) {
-      AAA.popup(W / 2, H * 0.3, '+' + lastAward, '#7CFC98');
-      if (streak > 1) AAA.popup(W / 2, H * 0.3 + 30, 'STREAK x' + streak, '#f472b6');
+      AAA.popup(W / 2, H * 0.3, '+' + lastAward + (streak > 1 ? ' · ×' + streak + ' streak' : ''));
       AAA.burst(lander.x, lander.y + LANDER_R, '#7CFC98', 14);
     }
     for (var i = 0; i < 18; i++) {

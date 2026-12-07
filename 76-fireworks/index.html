@@ -283,7 +283,6 @@
   var rockets = [];
   var particles = [];
   var flashes = [];
-  var floating = []; // floating +score texts
 
   var GRAVITY = 0.045;
 
@@ -350,7 +349,6 @@
     if (r.pattern >= 0) lastManualPattern = r.pattern;
     game.score += pts;
     elScore.textContent = game.score;
-    floating.push({ x: r.x, y: r.y, txt: '+' + pts, life: 55, hue: r.hue });
     sfxBoom(game.combo >= 4);
     if (window.AAA) {
       try {
@@ -371,7 +369,7 @@
     game.t = 0;
     game.score = 0; lastManualPattern = -1;
     game.combo = 1; game.comboT = 0; game.bestCombo = 1;
-    rockets.length = 0; particles.length = 0; flashes.length = 0; floating.length = 0;
+    rockets.length = 0; particles.length = 0; flashes.length = 0;
     elScore.textContent = '0';
     elTime.textContent = SHOW_LEN;
     overlay.classList.add('hidden');
@@ -553,21 +551,6 @@
 
       if (pt.life <= 0 || pt.y > H + 20) particles.splice(p, 1);
     }
-
-    // floating score texts
-    ctx.globalCompositeOperation = 'lighter';
-    for (var ft = floating.length - 1; ft >= 0; ft--) {
-      var flt = floating[ft];
-      flt.y -= 0.7; flt.life--;
-      var fa = Math.min(1, flt.life / 30);
-      ctx.globalAlpha = fa;
-      ctx.font = '800 15px ui-monospace, Menlo, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'hsl(' + flt.hue + ',95%,78%)';
-      ctx.fillText(flt.txt, flt.x, flt.y);
-      if (flt.life <= 0) floating.splice(ft, 1);
-    }
-    ctx.globalAlpha = 1;
 
     // skyline silhouette on top of everything
     ctx.globalCompositeOperation = 'source-over';
