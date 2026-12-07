@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://100-games.pages.dev/sitemap.xml
