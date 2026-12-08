@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Sprint Classic · Head-to-Head</title>
+<link rel="stylesheet" href="pilot.css">
+<script defer src="rules.js"></script><script defer src="pilot.js"></script>
+</head>
+<body>
+<main class="arena">
+  <header class="mast"><span class="brand"><span class="flag" aria-hidden="true"></span> 100 Games Arcade</span><a href="../index.html">Solo Classic ↗</a></header>
+  <div class="intro">
+    <p class="kicker">CLASSIC / HEAD-TO-HEAD</p>
+    <h1>Math <em>Sprint</em></h1>
+    <p class="sub">Same questions. Two lanes. Sixty seconds.</p>
+    <svg class="track-art" viewBox="0 0 500 290" aria-hidden="true">
+      <defs><pattern id="check" width="24" height="24" patternUnits="userSpaceOnUse"><path fill="#ffe9bd" d="M0 0h12v12H0zm12 12h12v12H12z"/></pattern></defs>
+      <g transform="rotate(-23 250 130)" fill="none"><path stroke="#fd774e" stroke-width="51" d="M-70 197H560"/><path stroke="#49cdb8" stroke-width="51" d="M-70 139H560"/><path stroke="#ffe9bd" stroke-opacity=".6" stroke-width="2" d="M0 109h520M0 168h520M0 226h520"/><path fill="url(#check)" d="M326 109h48v117h-48z"/><path stroke="#171d29" stroke-width="4" stroke-linecap="round" d="M50 138h94m-80 14h55m-32 43h130m-112 13h76"/></g>
+      <g transform="translate(310 125) rotate(-12)"><path stroke="#121926" stroke-width="13" d="M0 -48v-22m-12-1h24"/><circle r="50" fill="#ffe9bd" stroke="#121926" stroke-width="6"/><circle r="36" fill="#273448"/><path d="M0-29v7m0 44v7m-29-29h7m44 0h7M0 0l13-19" stroke="#ffe9bd" stroke-width="3" stroke-linecap="round"/><circle r="4" fill="#ff865a"/></g>
+    </svg>
+  </div>
+  <section class="race-control" aria-label="Race controls">
+    <div class="prep" id="prep"><div><h2>Local duel</h2><p>Share one screen or keyboard. A miss costs 2 seconds.</p></div><button id="start">Start race <span aria-hidden="true">→</span></button></div>
+    <div id="match" class="match" hidden><p id="race-status" role="status"></p><span id="seed"></span></div>
+  </section>
+  <section id="lanes" class="lanes" aria-label="Player lanes"></section>
+  <section id="result" class="finish" hidden aria-live="polite"><div><p class="kicker">FINISH LINE</p><h2 id="winner" tabindex="-1"></h2><p id="totals"></p></div><button id="rematch">Rematch <span aria-hidden="true">→</span></button></section>
+  <footer>Local two-player demo · No accounts or network connection</footer>
+</main>
+<template id="lane">
+  <section class="lane">
+    <header class="lane-head"><span class="number" aria-hidden="true"></span><h2></h2><div class="seat-clock"><span>60</span><small>s</small></div></header>
+    <div class="timer" aria-hidden="true"><div></div></div>
+    <div class="stats"><span>Score <b class="score">0</b></span><span>Streak <b class="streak">0</b></span><span>Tier <b class="tier">1</b>/4</span></div>
+    <div class="equation" aria-live="polite" aria-atomic="true">Ready?</div>
+    <div class="answers"></div><div class="feedback" role="status"></div>
+  </section>
+</template>
+</body>
+</html>
